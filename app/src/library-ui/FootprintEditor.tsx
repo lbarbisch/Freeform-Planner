@@ -8,6 +8,8 @@ import { eulerDeg, quatFromEulerDeg } from '../layout3d/models';
 import { attachSpaceMouse, spaceMouseMenu } from '../layout3d/spaceMouse';
 import { FootprintPreview, type PreviewSelection } from './FootprintPreview';
 
+declare const __MODEL_ASSETS__: string[];
+
 const AXES = ['X', 'Y', 'Z'] as const;
 
 export function FootprintEditor({ footprint }: { footprint: FootprintDef }) {
@@ -28,10 +30,10 @@ export function FootprintEditor({ footprint }: { footprint: FootprintDef }) {
     fpRef.current = footprint;
   });
 
-  // models shipped with the app; importing new ones is not offered
+  // models shipped with the app (public/models) plus any asset paths the libraries reference
   const models = useMemo(() => {
     const paths = [builtinLibrary, library].flatMap((l) => Object.values(l.footprints).map((f) => (f.model.kind === 'asset' ? f.model.path : null)));
-    return [...new Set(paths.filter((p) => p !== null))].sort(naturalCompare);
+    return [...new Set([...__MODEL_ASSETS__, ...paths.filter((p) => p !== null)])].sort(naturalCompare);
   }, [library]);
 
   const update = (patch: Partial<FootprintDef>) => applyLibrary((l) => upsert(l, 'footprints', { ...fpRef.current, ...patch }));

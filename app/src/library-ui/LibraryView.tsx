@@ -188,7 +188,7 @@ export function LibraryView() {
                     <li key={item.id}>
                       <button className={`part-item ${selectedId === item.id ? 'active' : ''}`} onClick={() => setSelectedId(item.id)} data-testid={`lib-item-${item.id}`}>
                         {symbol && <SymbolPreview symbol={symbol} size={30} />}
-                        {kind === 'symbols' ? (
+                        {kind !== 'parts' ? (
                           <span>
                             <strong>{item.name}</strong>
                             {warning}
