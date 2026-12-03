@@ -1,0 +1,17 @@
+{
+ "id": "DIODE",
+ "name": "DIODE",
+ "description": "1000V 1A General Purpose Rectifier Diode, DO-41",
+ "group": "Diodes",
+ "symbolId": "DIODETHT",
+ "defaultValue": "1N4148",
+ "variants": [
+  {
+   "footprintId": "DIODETHT",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  }
+ ]
+}

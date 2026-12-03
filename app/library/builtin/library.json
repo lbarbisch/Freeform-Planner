@@ -1,0 +1,7 @@
+{
+ "kind": "freeform-planner-library-folder",
+ "formatVersion": 2,
+ "id": "9d3c6a52-4f0e-4b7a-9a31-6c2f1e8b0d47",
+ "name": "builtin",
+ "description": "Parts, symbols, footprints and models shipped with Freeform-Planner (read-only)."
+}

@@ -3,7 +3,8 @@
 import { add3, quatFromAxisAngle, quatNormalize, rotateVec3, rotateWorld, samePoint, scale3, sub3, transformPoint2, type Quat, type Rotation, type Vec2, type Vec3 } from './geometry';
 import { nextId } from './ids';
 import { syncLayout } from './layout';
-import type { LayoutWire, LibrarySet, NetLabel, PinRef, Placement, Project, SymbolInstance, Wire } from './model';
+import { findByOrigin } from './libraryRefs';
+import type { LayoutWire, LibrarySet, NetLabel, Origin, PinRef, Placement, Project, SymbolInstance, Wire } from './model';
 import { naturalCompare, ownerOf, symbolOf } from './netlist';
 import { partInstances } from './units';
 
@@ -57,39 +58,84 @@ export function annotate(project: Project): Project {
 
 // ------------------------------------------------------------------ library embedding
 
-/** Copies a part with its symbol and footprints from a library into the project. */
-export function embedPart(project: Project, library: LibrarySet, partId: string): Project {
+/** Key an item gets when it is embedded: the key of an embedded copy with the same origin, else
+ * its plain ID when free, else `libraryName:ID`. Items without origin keep their key. */
+function embedKey<T extends { origin?: Origin | undefined }>(existing: Record<string, T>, key: string, item: T): string {
+  const o = item.origin;
+  if (!o) return key;
+  const same = findByOrigin(existing, o);
+  if (same !== null) return same;
+  if (!(o.id in existing)) return o.id;
+  const base = `${o.libraryName}:${o.id}`;
+  let k = base;
+  for (let n = 2; k in existing; n++) k = `${base}_${n}`;
+  return k;
+}
+
+const withId = <T extends { id: string }>(item: T, id: string): T => (item.id === id ? item : { ...item, id });
+
+/** Copies a part with its symbol and footprints from a library into the project and returns the
+ * key the part has in the project (differs from `partId` when another library's item already
+ * uses that ID). An embedded copy from the same origin is replaced by the library's version. */
+export function embedPartKeyed(project: Project, library: LibrarySet, partId: string): { project: Project; key: string } {
   const part = library.parts[partId];
   if (!part) throw new Error(`Unknown part "${partId}"`);
   const symbol = library.symbols[part.symbolId];
   if (!symbol) throw new Error(`Part "${partId}" references unknown symbol "${part.symbolId}"`);
+  const symbols = { ...project.library.symbols };
   const footprints = { ...project.library.footprints };
-  for (const v of part.variants) {
+  const parts = { ...project.library.parts };
+  const symbolKey = embedKey(symbols, part.symbolId, symbol);
+  symbols[symbolKey] = withId(symbol, symbolKey);
+  const variants = part.variants.map((v) => {
     const fp = library.footprints[v.footprintId];
     if (!fp) throw new Error(`Part "${partId}" references unknown footprint "${v.footprintId}"`);
-    footprints[fp.id] = fp;
-  }
-  return {
-    ...project,
-    library: {
-      parts: { ...project.library.parts, [part.id]: part },
-      symbols: { ...project.library.symbols, [symbol.id]: symbol },
-      footprints,
-    },
-  };
+    const fpKey = embedKey(footprints, v.footprintId, fp);
+    footprints[fpKey] = withId(fp, fpKey);
+    return fpKey === v.footprintId ? v : { ...v, footprintId: fpKey };
+  });
+  const key = embedKey(parts, partId, part);
+  const sameRefs = symbolKey === part.symbolId && variants.every((v, i) => v === part.variants[i]);
+  parts[key] = sameRefs ? withId(part, key) : { ...part, id: key, symbolId: symbolKey, variants };
+  return { project: { ...project, library: { parts, symbols, footprints } }, key };
 }
 
-/** Replaces embedded copies by the library's current version (only items the library knows). */
-export function updateFromLibrary(project: Project, library: LibrarySet): Project {
+export function embedPart(project: Project, library: LibrarySet, partId: string): Project {
+  return embedPartKeyed(project, library, partId).project;
+}
+
+/** Library key of an embedded item's source: found by origin, or by key for items without one. */
+export function sourceKey<K extends keyof LibrarySet>(library: LibrarySet, kind: K, key: string, item: { origin?: Origin | undefined }): string | null {
+  if (item.origin) return findByOrigin(library[kind], item.origin);
+  return key in library[kind] ? key : null;
+}
+
+/** Replaces embedded copies by the library's current version (only items the library has).
+ * `partKeys` limits the update to these parts; without it every part and wire footprint is
+ * updated. */
+export function updateFromLibrary(project: Project, library: LibrarySet, partKeys?: string[]): Project {
   let next = project;
-  for (const partId of Object.keys(project.library.parts)) {
-    if (library.parts[partId]) next = embedPart(next, library, partId);
+  for (const partKey of partKeys ?? Object.keys(project.library.parts)) {
+    const embedded = project.library.parts[partKey];
+    const libKey = embedded && sourceKey(library, 'parts', partKey, embedded);
+    if (!libKey) continue;
+    const r = embedPartKeyed(next, library, libKey);
+    next = r.project;
+    if (r.key !== partKey) {
+      // the source changed identity (e.g. an origin-less copy): keep instances on their key
+      const parts = { ...next.library.parts, [partKey]: { ...next.library.parts[r.key]!, id: partKey } };
+      delete parts[r.key];
+      next = { ...next, library: { ...next.library, parts } };
+    }
   }
-  for (const fpId of Object.keys(next.library.footprints)) {
-    const fp = library.footprints[fpId];
-    if (fp) next = { ...next, library: { ...next.library, footprints: { ...next.library.footprints, [fpId]: fp } } };
+  if (!partKeys) {
+    for (const [fpKey, embedded] of Object.entries(next.library.footprints)) {
+      const libKey = sourceKey(library, 'footprints', fpKey, embedded);
+      const fp = libKey ? library.footprints[libKey] : undefined;
+      if (fp) next = { ...next, library: { ...next.library, footprints: { ...next.library.footprints, [fpKey]: withId(fp, fpKey) } } };
+    }
   }
-  return syncLayout(next);
+  return next === project ? project : syncLayout(next);
 }
 
 /** Drops embedded library items no instance or layout wire uses anymore. */
@@ -120,7 +166,9 @@ export function pruneLibrary(project: Project): Project {
 /** Places a part. Multi-subpart parts get all their subparts, side by side; `ids` lists them
  * (subpart A first, its id is `id`). */
 export function placePart(project: Project, library: LibrarySet, partId: string, at: Vec2, opts: { rotation?: Rotation; mirror?: boolean } = {}): { project: Project; id: string; ids: string[] } {
-  let next = embedPart(project, library, partId);
+  const embedded = embedPartKeyed(project, library, partId);
+  let next = embedded.project;
+  partId = embedded.key;
   const part = next.library.parts[partId]!;
   const symbol = next.library.symbols[part.symbolId]!;
   const id = nextId('i', next.schematic.instances);
@@ -367,37 +415,44 @@ export function cycleVariant(project: Project, id: string): Project {
 /** Wire footprints offered for layout wires: those of the library plus the ones the project
  * already embeds, sorted by id. */
 export function wireFootprints(project: Project, library: LibrarySet): LibrarySet['footprints'][string][] {
-  const all = { ...project.library.footprints, ...library.footprints };
-  return Object.values(all)
-    .filter((f) => f.isWire)
-    .sort((a, b) => naturalCompare(a.id, b.id));
+  const embedded = Object.values(project.library.footprints).filter((f) => f.isWire);
+  const fromLibrary = Object.entries(library.footprints).filter(([key, f]) => f.isWire && !(f.origin ? findByOrigin(project.library.footprints, f.origin) !== null : key in project.library.footprints));
+  return [...embedded, ...fromLibrary.map(([, f]) => f)].sort((a, b) => naturalCompare(a.id, b.id));
+}
+
+function embedFootprint(project: Project, key: string, fp: LibrarySet['footprints'][string]): { project: Project; key: string } {
+  const k = embedKey(project.library.footprints, key, fp);
+  const footprints = { ...project.library.footprints, [k]: withId(fp, k) };
+  return { project: { ...project, library: { ...project.library, footprints } }, key: k };
 }
 
 /** Gives a layout wire another wire footprint, embedding it from the library when needed. */
 export function setWireFootprint(project: Project, library: LibrarySet, id: string, footprintId: string): Project {
   const wire = project.layout.wires[id];
-  const fp = library.footprints[footprintId] ?? project.library.footprints[footprintId];
-  if (!wire || !fp?.isWire || wire.footprintId === footprintId) return project;
-  const next = project.library.footprints[footprintId] ? project : { ...project, library: { ...project.library, footprints: { ...project.library.footprints, [fp.id]: fp } } };
-  return updateLayoutWire(next, id, { footprintId });
+  if (!wire || wire.footprintId === footprintId) return project;
+  if (project.library.footprints[footprintId]?.isWire) return updateLayoutWire(project, id, { footprintId });
+  const fp = library.footprints[footprintId];
+  if (!fp?.isWire) return project;
+  const r = embedFootprint(project, footprintId, fp);
+  return r.key === wire.footprintId ? r.project : updateLayoutWire(r.project, id, { footprintId: r.key });
 }
 
 /** Inserts a wire into the net of `anchor`. The wire footprints come from the given
  * library and are embedded into the project. */
 export function insertLayoutWire(project: Project, library: LibrarySet, anchor: PinRef, position: Vec3): { project: Project; id: string | null } {
-  const shapes = Object.values(library.footprints)
-    .filter((f) => f.isWire)
-    .sort((a, b) => naturalCompare(a.id, b.id));
-  const footprint = shapes[0];
-  if (!footprint) return { project, id: null };
-  const footprints = { ...project.library.footprints };
-  for (const f of shapes) footprints[f.id] = f;
-  const id = nextId('lw', project.layout.wires);
-  const wire: LayoutWire = { id, footprintId: footprint.id, position, rotation: [0, 0, 0, 1], netAnchor: anchor };
-  return {
-    project: { ...project, library: { ...project.library, footprints }, layout: { ...project.layout, wires: { ...project.layout.wires, [id]: wire } } },
-    id,
-  };
+  const shapes = Object.entries(library.footprints)
+    .filter(([, f]) => f.isWire)
+    .sort(([a], [b]) => naturalCompare(a, b));
+  if (!shapes.length) return { project, id: null };
+  let next = project;
+  const keys = shapes.map(([key, f]) => {
+    const r = embedFootprint(next, key, f);
+    next = r.project;
+    return r.key;
+  });
+  const id = nextId('lw', next.layout.wires);
+  const wire: LayoutWire = { id, footprintId: keys[0]!, position, rotation: [0, 0, 0, 1], netAnchor: anchor };
+  return { project: { ...next, layout: { ...next.layout, wires: { ...next.layout.wires, [id]: wire } } }, id };
 }
 
 export function removeLayoutWire(project: Project, id: string): Project {

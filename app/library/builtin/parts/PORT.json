@@ -1,0 +1,16 @@
+{
+ "id": "PORT",
+ "name": "PORT",
+ "description": "Mounting Hole with connection",
+ "group": "Connectors",
+ "symbolId": "PORT",
+ "defaultValue": "PORT",
+ "variants": [
+  {
+   "footprintId": "PIN",
+   "pinMap": {
+    "1": "1"
+   }
+  }
+ ]
+}

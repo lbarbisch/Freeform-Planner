@@ -1,6 +1,6 @@
 # Freeform-Planner Desktop: Concept
 
-Status: draft, nothing implemented yet. Based on the code at `16117ad` plus the current working tree.
+Status: implemented (all six phases). Based on the code at `16117ad` plus the working tree at that time; section 13 lists where the implementation differs from this plan.
 
 ## 1. Decisions taken
 
@@ -275,3 +275,17 @@ Rough size: phases 1–2 are small to medium, 3–4 are the bulk, 5–6 are medi
 | AppImage needs FUSE | tar.gz alongside |
 | Electron download size (~100 MB zipped ~90 MB) | Accepted with the Electron choice |
 | Data dir next to exe on a read-only location (e.g. `C:\Program Files`) | Automatic fallback to user profile + notice |
+
+## 13. Implementation notes
+
+Where the implementation differs from the plan above, or fills in details it left open:
+
+- **Model files in projects:** in memory, embedded footprints may still point at a library model (`{ kind: 'file', path, library: <uuid> }`); the texts are read from the library and embedded when the project is saved. Format 1 `asset` models become such links to the built-in library, so old projects show their models immediately and are self-contained after the next save.
+- **Built-in models in user libraries:** picking a built-in model for a footprint of another library copies the OBJ/MTL into that library's `models/`, so library folders stay self-contained. There is no cross-library model reference.
+- **Runtime handles:** the main process identifies loaded libraries by a handle (`builtin`, `lib1`, …) in IPC and `lib://` URLs; `lib://` also accepts the library UUID, which is what embedded footprints store.
+- **Recovery files** are project files with an extra `recovery: { path, savedAt }` key (`recovery/<window-key>.ffp.json`), so they can also be opened by hand.
+- **Conflicts:** when an item changes on disk while an edit of it is still waiting to be written, the main process holds the edit and the library view shows "Reload / Keep mine".
+- **Window state:** the size, position and maximized state of the last window is remembered; further windows open offset from the previous one.
+- **Example project** is stored in format 2 with links to built-in models (small file); the format 2 fixture embeds small stand-in models.
+- **No app icon yet:** electron-builder needs PNG/ICO icons; the default Electron icon is used until they are added.
+- **Shortcuts:** Ctrl+N new project, Ctrl+Shift+N new window, Ctrl+W close window, F5 reload libraries. Ctrl+R never reloads the page; DevTools only in development (F12) or with `FFP_DEVTOOLS=1`.

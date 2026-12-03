@@ -1,0 +1,39 @@
+{
+ "id": "RESTHT",
+ "name": "RESTHT",
+ "model": {
+  "kind": "file",
+  "path": "models/RESTHT"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    31,
+    0,
+    0
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -31,
+    0,
+    0
+   ]
+  }
+ ],
+ "isWire": false
+}

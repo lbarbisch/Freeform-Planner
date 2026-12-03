@@ -1,0 +1,39 @@
+{
+ "id": "CAP0603",
+ "name": "CAP0603",
+ "model": {
+  "kind": "file",
+  "path": "models/CAP0603"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    0.8,
+    0,
+    -0.2
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -0.8,
+    0,
+    -0.2
+   ]
+  }
+ ],
+ "isWire": false
+}

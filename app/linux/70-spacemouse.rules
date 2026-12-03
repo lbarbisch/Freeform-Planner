@@ -1,0 +1,5 @@
+# Lets Freeform-Planner (Chromium WebHID) read 3Dconnexion SpaceMouse devices without root.
+# Install:  sudo cp 70-spacemouse.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger
+# Then unplug and re-plug the SpaceMouse.
+KERNEL=="hidraw*", ATTRS{idVendor}=="256f", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c62[0-9a-f]", MODE="0660", TAG+="uaccess"

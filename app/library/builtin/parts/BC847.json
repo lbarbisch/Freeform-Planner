@@ -1,0 +1,26 @@
+{
+ "id": "BC847",
+ "name": "BC847",
+ "description": "NPN transistor, base/emitter/collector",
+ "group": "Transistors",
+ "symbolId": "BC847",
+ "defaultValue": "BC847",
+ "variants": [
+  {
+   "footprintId": "TO92",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3"
+   }
+  },
+  {
+   "footprintId": "SOT23_3",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3"
+   }
+  }
+ ]
+}

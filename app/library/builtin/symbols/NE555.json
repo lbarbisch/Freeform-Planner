@@ -1,0 +1,124 @@
+{
+ "id": "NE555",
+ "name": "NE555",
+ "refPrefix": "U",
+ "graphics": [
+  {
+   "kind": "rect",
+   "from": [
+    -7,
+    6
+   ],
+   "to": [
+    7,
+    -6
+   ],
+   "fill": true
+  },
+  {
+   "kind": "rect",
+   "from": [
+    -7,
+    6
+   ],
+   "to": [
+    7,
+    -6
+   ],
+   "fill": true
+  }
+ ],
+ "pins": [
+  {
+   "number": "1",
+   "name": "GND",
+   "at": [
+    0,
+    8
+   ],
+   "dir": "up",
+   "length": 2
+  },
+  {
+   "number": "2",
+   "name": "TR",
+   "at": [
+    -10,
+    -4
+   ],
+   "dir": "right",
+   "length": 3
+  },
+  {
+   "number": "3",
+   "name": "Q",
+   "at": [
+    10,
+    -4
+   ],
+   "dir": "left",
+   "length": 3
+  },
+  {
+   "number": "4",
+   "name": "R",
+   "at": [
+    -10,
+    4
+   ],
+   "dir": "right",
+   "length": 3
+  },
+  {
+   "number": "5",
+   "name": "CV",
+   "at": [
+    -10,
+    0
+   ],
+   "dir": "right",
+   "length": 3
+  },
+  {
+   "number": "6",
+   "name": "THR",
+   "at": [
+    10,
+    4
+   ],
+   "dir": "left",
+   "length": 3
+  },
+  {
+   "number": "7",
+   "name": "DIS",
+   "at": [
+    10,
+    0
+   ],
+   "dir": "left",
+   "length": 3
+  },
+  {
+   "number": "8",
+   "name": "VCC",
+   "at": [
+    0,
+    -8
+   ],
+   "dir": "down",
+   "length": 2
+  }
+ ],
+ "refAt": [
+  -8,
+  -7
+ ],
+ "valueAt": [
+  2,
+  -7
+ ],
+ "showPinNumbers": true,
+ "showPinNames": true,
+ "power": false
+}

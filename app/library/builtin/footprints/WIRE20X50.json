@@ -1,0 +1,39 @@
+{
+ "id": "WIRE20X50",
+ "name": "WIRE20X50",
+ "model": {
+  "kind": "file",
+  "path": "models/WIRE/WIRE20X50"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -50,
+    0,
+    20
+   ]
+  }
+ ],
+ "isWire": true
+}

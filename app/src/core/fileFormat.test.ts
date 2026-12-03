@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addWire, placePart } from './commands';
-import { FileFormatError, loadLibrary, loadProject, loadProjectText, saveLibraryText, saveProjectText } from './fileFormat';
-import { emptyLibrary, emptyProject } from './model';
+import { FileFormatError, loadProject, loadProjectText, saveProjectText } from './fileFormat';
+import { combineLibraries, type NamedLibrary } from './libraryRefs';
+import { emptyProject, type Project } from './model';
+import { modelHash } from './projectLibrary';
 import { testLibrary } from './testing';
 
 const lib = testLibrary();
@@ -25,7 +27,7 @@ describe('project files', () => {
   it('rejects garbage with a readable error', () => {
     expect(() => loadProjectText('not json', lib)).toThrow(FileFormatError);
     expect(() => loadProject(null, lib)).toThrow(/Not a project/);
-    expect(() => loadProject({ formatVersion: 1, kind: 'freeform-planner-project' }, lib)).toThrow(/Invalid project file/);
+    expect(() => loadProject({ formatVersion: 2, kind: 'freeform-planner-project' }, lib)).toThrow(/Invalid project file/);
     expect(() => loadProject({ formatVersion: 0 }, lib)).toThrow(/Invalid legacy project/);
   });
 
@@ -34,21 +36,58 @@ describe('project files', () => {
   });
 });
 
-describe('library files', () => {
-  it('round-trips', () => {
-    const l = { ...emptyLibrary('mine'), ...lib };
-    expect(loadLibrary(JSON.parse(saveLibraryText(l)))).toEqual(l);
+describe('format 2', () => {
+  const builtin: NamedLibrary = { uuid: 'uuid-builtin', name: 'builtin', items: testLibrary() };
+  const combined = combineLibraries([builtin]);
+
+  it('stores each model text once and expands it again on load', () => {
+    const model = { kind: 'embedded' as const, obj: 'v 0 0 0', mtl: null };
+    let p = placePart(emptyProject(), lib, 'RES', [0, 0]).project;
+    p = { ...p, library: { ...p.library, footprints: { R_LONG: { ...p.library.footprints.R_LONG!, model }, R_SHORT: { ...p.library.footprints.R_SHORT!, model: { ...model } } } } };
+    const data = JSON.parse(saveProjectText(p));
+    expect(data.formatVersion).toBe(2);
+    expect(Object.keys(data.models)).toEqual([modelHash(model)]);
+    expect(data.library.footprints.R_LONG.model).toEqual({ kind: 'model', ref: modelHash(model) });
+    const loaded = loadProject(data, lib);
+    expect(loaded.warnings).toEqual([]);
+    expect(loaded.project.library.footprints.R_SHORT!.model).toEqual(model);
+    expect(loaded.project).toEqual(p);
   });
 
-  it('applies defaults and rejects invalid data', () => {
-    const minimal = {
-      ...emptyLibrary(),
-      symbols: { S: { id: 'S', name: 'S', refPrefix: 'U', graphics: [], pins: [] } },
-    };
-    expect(loadLibrary(minimal).symbols.S).toMatchObject({ refAt: [0, -3], showPinNumbers: true, power: false });
-    expect(() => loadLibrary({ ...emptyLibrary(), formatVersion: 5 })).toThrow(/newer version/);
-    expect(() => loadLibrary({ kind: 'x' })).toThrow(/Invalid library/);
-    expect(() => loadLibrary(42)).toThrow(/Invalid library/);
+  it('warns about missing model texts', () => {
+    const p = placePart(emptyProject(), lib, 'RES', [0, 0]).project;
+    const data = JSON.parse(saveProjectText(p));
+    data.library.footprints.R_LONG.model = { kind: 'model', ref: 'sha256-nope' };
+    const r = loadProject(data, lib);
+    expect(r.warnings[0]).toMatch(/sha256-nope is missing/);
+    expect(r.project.library.footprints.R_LONG!.model).toEqual({ kind: 'none' });
+  });
+
+  it('migrates format 1: origins of built-in items, asset models become built-in model files', () => {
+    const v2 = placePart(emptyProject('old'), lib, 'RES', [0, 0]).project;
+    const custom = { ...lib.parts.DIODE!, id: 'MYPART' };
+    const fps = { ...v2.library.footprints, R_LONG: { ...v2.library.footprints.R_LONG!, model: { kind: 'asset' as const, path: 'models/R' } } };
+    const v1 = { ...v2, formatVersion: 1, libraries: undefined, library: { ...v2.library, footprints: fps, parts: { ...v2.library.parts, MYPART: custom } } };
+    const { project, warnings } = loadProject(JSON.parse(JSON.stringify(v1)), combined, { builtin });
+    expect(warnings).toEqual([]);
+    expect(project.formatVersion).toBe(2);
+    expect(project.libraries).toEqual([]);
+    expect(project.library.parts.RES!.origin).toEqual({ library: 'uuid-builtin', libraryName: 'builtin', id: 'RES' });
+    expect(project.library.parts.MYPART!.origin).toBeUndefined();
+    expect(project.library.footprints.R_LONG!.model).toEqual({ kind: 'file', path: 'models/R', library: 'uuid-builtin' });
+    // without the built-in library nothing is guessed
+    const plain = loadProject(JSON.parse(JSON.stringify(v1)), lib).project;
+    expect(plain.library.parts.RES!.origin).toBeUndefined();
+    expect(plain.library.footprints.R_LONG!.model.kind).toBe('asset');
+  });
+
+  it('rejects invalid format 1 files', () => {
+    expect(() => loadProject({ formatVersion: 1, kind: 'freeform-planner-project' }, lib)).toThrow(/Invalid project file/);
+  });
+
+  it('keeps project library paths', () => {
+    const p: Project = { ...emptyProject(), libraries: ['./lib', '../shared'] };
+    expect(loadProjectText(saveProjectText(p), lib).project.libraries).toEqual(['./lib', '../shared']);
   });
 });
 

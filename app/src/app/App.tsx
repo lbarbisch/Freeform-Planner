@@ -6,13 +6,19 @@ import { SchematicView } from '../schematic/SchematicView';
 const LayoutView = lazy(() => import('../layout3d/LayoutView').then((m) => ({ default: m.LayoutView })));
 const LibraryView = lazy(() => import('../library-ui/LibraryView').then((m) => ({ default: m.LibraryView })));
 import { Modal } from './Dialog';
-import { newProject, openExample, openProject, saveProject } from './fileActions';
+import { newProject, openExample, openPath, openProject, saveProject, updatePartsFromLibrary } from './fileActions';
+import { host } from './host';
 import { isTypingTarget } from './keyboard';
+import { CopyPartsDialog, LibraryManager } from './LibraryManager';
+import { reloadLibraries } from './session';
 import { defaultSettings, keyCombo, keyLabel, keyLabels, type Settings } from './settings';
 import { apply, dismissNotice, isDirty, redo, setState, setView, undo, useApp, type MenuAction, type View } from './store';
 
 /** from package.json, see vite.config.ts */
 declare const __APP_VERSION__: string;
+
+/** stable empty list for selectors (a new [] on every call would re-render forever) */
+const NONE: string[] = [];
 
 const VIEWS: { id: View; label: string; key: string }[] = [
   { id: 'schematic', label: 'Schematic', key: 'F1' },
@@ -22,9 +28,9 @@ const VIEWS: { id: View; label: string; key: string }[] = [
 
 export function App() {
   const view = useApp((s) => s.view);
-  const [dialog, setDialog] = useState<'help' | 'settings' | 'about' | null>(null);
-  const dirty = useApp(isDirty);
+  const [dialog, setDialog] = useState<'help' | 'settings' | 'about' | 'libraries' | 'copy-parts' | null>(null);
   const viewMenus = useApp((s) => s.viewMenus);
+  const recentFiles = useApp((s) => s.appSettings?.recentFiles ?? NONE);
 
   // global shortcuts
   useEffect(() => {
@@ -37,12 +43,20 @@ export function App() {
         e.preventDefault();
         return;
       }
+      if (e.key === 'F5') {
+        void reloadLibraries();
+        e.preventDefault();
+        return;
+      }
       if (!mod) {
         if (e.key === '?' && !isTypingTarget(e.target)) setDialog('help');
         return;
       }
       if (k === 's') void saveProject(e.shiftKey);
       else if (k === 'o') void openProject();
+      else if (k === 'n' && e.shiftKey) void host.window.open();
+      else if (k === 'n') void newProject();
+      else if (k === 'w') window.close();
       else if (isTypingTarget(e.target)) return;
       else if (k === 'z' && !e.shiftKey) undo();
       else if (k === 'y' || (k === 'z' && e.shiftKey)) redo();
@@ -53,23 +67,27 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // warn before closing with unsaved work (autosave keeps it, but be explicit)
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (dirty) e.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
+  // a project file dropped onto the window opens it (here, or in a new window)
+  const onDrop = (e: React.DragEvent) => {
+    const file = [...e.dataTransfer.files].find((f) => /\.json$/i.test(f.name));
+    if (!file) return;
+    e.preventDefault();
+    void openPath(host.window.pathForFile(file));
+  };
 
   return (
-    <div className="app" data-view={view}>
+    <div className="app" data-view={view} onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()} onDrop={onDrop}>
       <header className="topbar">
         <span className="brand">Freeform-Planner</span>
         <ProjectName />
         <MenuBar>
           <Menu label="File">
-            <button onClick={newProject}>New</button>
+            <button onClick={() => void newProject()} data-testid="menu-new">
+              New <kbd>Ctrl+N</kbd>
+            </button>
+            <button onClick={() => void host.window.open()} data-testid="menu-new-window">
+              New window <kbd>Ctrl+Shift+N</kbd>
+            </button>
             <button onClick={() => void openProject()} data-testid="menu-open">
               Open… <kbd>Ctrl+O</kbd>
             </button>
@@ -79,8 +97,12 @@ export function App() {
             <button onClick={() => void saveProject()} data-testid="menu-save">
               Save <kbd>Ctrl+S</kbd>
             </button>
-            <button onClick={() => void saveProject(true)}>
+            <button onClick={() => void saveProject(true)} data-testid="menu-save-as">
               Save as… <kbd>Ctrl+Shift+S</kbd>
+            </button>
+            <hr className="menu-sep" />
+            <button onClick={() => setDialog('copy-parts')} data-testid="menu-copy-parts">
+              Copy parts to library…
             </button>
             {viewMenus?.file?.length ? (
               <>
@@ -88,6 +110,21 @@ export function App() {
                 <MenuActions actions={viewMenus.file} />
               </>
             ) : null}
+            {recentFiles.length ? (
+              <>
+                <hr className="menu-sep" />
+                <div className="menu-label">Open recent</div>
+                {recentFiles.map((path, i) => (
+                  <button key={path} onClick={() => void openPath(path)} title={path} data-testid={`menu-recent-${i}`}>
+                    <span className="menu-path">{path.split(/[\\/]/).pop()}</span>
+                  </button>
+                ))}
+              </>
+            ) : null}
+            <hr className="menu-sep" />
+            <button onClick={() => window.close()}>
+              Close window <kbd>Ctrl+W</kbd>
+            </button>
           </Menu>
           <Menu label="Edit">
             <button onClick={undo}>
@@ -100,10 +137,22 @@ export function App() {
               <>
                 <hr className="menu-sep" />
                 <MenuActions actions={viewMenus.edit} />
-                <hr className="menu-sep" />
               </>
             ) : null}
-            <button onClick={() => setDialog('settings')}>Settings…</button>
+            <hr className="menu-sep" />
+            <button onClick={() => updatePartsFromLibrary()} data-testid="menu-update-all" title="Replace the part copies stored in the project with the versions from their libraries">
+              Update all parts from library
+            </button>
+            <button onClick={() => setDialog('libraries')} data-testid="menu-libraries">
+              Libraries…
+            </button>
+            <button onClick={() => void reloadLibraries()} data-testid="menu-reload-libraries">
+              Reload libraries <kbd>F5</kbd>
+            </button>
+            <hr className="menu-sep" />
+            <button onClick={() => setDialog('settings')} data-testid="menu-settings">
+              Settings…
+            </button>
           </Menu>
           {viewMenus?.tools?.length ? (
             <Menu label="Tools">
@@ -144,6 +193,8 @@ export function App() {
       {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
+      {dialog === 'libraries' && <LibraryManager onClose={() => setDialog(null)} />}
+      {dialog === 'copy-parts' && <CopyPartsDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }
@@ -311,7 +362,7 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
             <li>Draw the circuit in the <b>Schematic</b> (F1): pick parts on the left, connect pins with wires or net labels.</li>
             <li>Arrange the parts in the <b>3D Layout</b> (F2). New parts appear on a staging grid; yellow airwires show what still has to be connected.</li>
             <li>Create your own symbols, footprints and parts in the <b>Library</b> (F3).</li>
-            <li>Save with Ctrl+S. Unsaved work is also kept in the browser automatically.</li>
+            <li>Save with Ctrl+S. Unsaved work is also kept in a recovery file and offered again after a crash.</li>
           </ol>
         </section>
         <section>
@@ -339,13 +390,15 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
               {k(keys.swapFootprint)} next footprint variant · select an airwire and press {k(keys.insertWire)} to insert a wire · {k('Del')} removes a selected wire
             </li>
             <li>Or drag the gizmo ({k('M')} move, {k('R')} rotate); position and rotation can also be typed in the panel on the right</li>
-            <li>SpaceMouse: Chromium browsers via WebHID, use View → Connect SpaceMouse once</li>
+            <li>SpaceMouse: connects automatically (on Linux it needs the udev rule shipped with the app)</li>
           </ul>
         </section>
         <section>
           <h3>General</h3>
           <ul>
-            <li>Ctrl+Z / Ctrl+Y undo and redo (the library has its own undo while it is open)</li>
+            <li>Ctrl+Z / Ctrl+Y undo and redo (each library has its own undo while the library view is open)</li>
+            <li>Ctrl+N new project · Ctrl+Shift+N new window · Ctrl+W close window · F5 reload libraries from disk</li>
+            <li>Library edits are saved to the library folder immediately; Edit → Libraries… manages the library folders</li>
             <li>Old v0.1.x projects: convert the .ffps file with tools/convert_legacy.py, then open the .json</li>
           </ul>
         </section>
@@ -365,6 +418,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           <NumberSetting label="Rotation step (°)" value={settings.rotationIncrement} onChange={(rotationIncrement) => set({ rotationIncrement })} />
           <NumberSetting label="Translation step (mm)" value={settings.translationIncrement} onChange={(translationIncrement) => set({ translationIncrement })} />
           <NumberSetting label="Airwire thickness (mm)" value={settings.airwireThickness} onChange={(airwireThickness) => set({ airwireThickness })} />
+          <AppSettings />
           <h3>SpaceMouse</h3>
           <SpaceMouseStatus />
           <label className="field check">
@@ -408,7 +462,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
 function SpaceMouseStatus() {
   const spaceMouse = useApp((s) => s.spaceMouse);
   let status: React.ReactNode;
-  if (!('hid' in navigator)) status = 'Not supported by this browser (needs WebHID: Chrome, Edge or another Chromium browser).';
+  if (!('hid' in navigator)) status = 'Not available.';
   else if (spaceMouse?.connected) status = 'Connected ✓';
   else if (spaceMouse)
     status = (
@@ -416,7 +470,7 @@ function SpaceMouseStatus() {
         Not connected. <button onClick={spaceMouse.connect}>Connect SpaceMouse…</button>
       </>
     );
-  else status = 'Not connected. Open the 3D Layout or a footprint in the Library to connect it.';
+  else status = 'Not connected. Plug it in and open the 3D Layout or a footprint in the Library.';
   return (
     <p className="muted" data-testid="spacemouse-status">
       {status}
@@ -424,14 +478,42 @@ function SpaceMouseStatus() {
   );
 }
 
+function AppSettings() {
+  const app = useApp((s) => s.appSettings);
+  if (!app) return null;
+  const update = (patch: Parameters<typeof host.settings.update>[0]) => void host.settings.update(patch).then((f) => setState({ appSettings: f }));
+  return (
+    <>
+      <h3>Files and libraries</h3>
+      <label className="field check">
+        <input type="checkbox" checked={app.watchLibraries} onChange={(e) => update({ watchLibraries: e.target.checked })} data-testid="setting-watch" />
+        <span>Watch library folders for changes made by other programs</span>
+      </label>
+      <label className="field check">
+        <input type="checkbox" checked={app.openInNewWindow} onChange={(e) => update({ openInNewWindow: e.target.checked })} data-testid="setting-new-window" />
+        <span>Open projects in a new window when this one has a project</span>
+      </label>
+    </>
+  );
+}
+
 function AboutDialog({ onClose }: { onClose: () => void }) {
+  const [dataDir, setDataDir] = useState<string | null>(null);
+  useEffect(() => {
+    void host.app.info().then((i) => setDataDir(i.dataDir + (i.dataDirFallback ? ' (the folder next to the program is not writable)' : '')));
+  }, []);
   return (
     <Modal title="About Freeform-Planner" onClose={onClose}>
       <div className="about" data-testid="about">
         <p>
           <b>Freeform-Planner</b> {__APP_VERSION__}
         </p>
-        <p>A browser app for planning freeform / point-to-point electronic circuits. Draw a schematic, place the components in 3D space and follow the airwires until everything is connected.</p>
+        <p>A desktop app for planning freeform / point-to-point electronic circuits. Draw a schematic, place the components in 3D space and follow the airwires until everything is connected.</p>
+        {dataDir && (
+          <p className="muted" data-testid="data-dir">
+            Settings and recovery files: {dataDir}
+          </p>
+        )}
         <p>
           Source code and releases:{' '}
           <a href="https://github.com/lbarbisch/Freeform-Planner" target="_blank" rel="noreferrer">

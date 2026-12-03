@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { getProject, openApp, partOnScreen, waitForLayout } from './helpers';
 
 async function openExample(page: Page) {

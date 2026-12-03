@@ -1,0 +1,9 @@
+{
+ "id": "+3V3",
+ "name": "+3V3",
+ "description": "Power symbol",
+ "group": "Power",
+ "symbolId": "+3V3",
+ "defaultValue": "+3V3",
+ "variants": []
+}

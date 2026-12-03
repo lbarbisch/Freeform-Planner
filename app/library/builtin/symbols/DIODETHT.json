@@ -1,0 +1,90 @@
+{
+ "id": "DIODETHT",
+ "name": "DIODETHT",
+ "refPrefix": "D",
+ "graphics": [
+  {
+   "kind": "line",
+   "points": [
+    [
+     -1,
+     -1
+    ],
+    [
+     -1,
+     1
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     1,
+     0
+    ],
+    [
+     -1,
+     0
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     1,
+     -1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     -1
+    ]
+   ],
+   "fill": false
+  }
+ ],
+ "pins": [
+  {
+   "number": "1",
+   "name": "K",
+   "at": [
+    -3,
+    0
+   ],
+   "dir": "right",
+   "length": 2
+  },
+  {
+   "number": "2",
+   "name": "A",
+   "at": [
+    3,
+    0
+   ],
+   "dir": "left",
+   "length": 2
+  }
+ ],
+ "refAt": [
+  0,
+  -2
+ ],
+ "valueAt": [
+  0,
+  2
+ ],
+ "showPinNumbers": false,
+ "showPinNames": false,
+ "power": false
+}

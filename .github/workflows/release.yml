@@ -1,7 +1,7 @@
 name: Release
 
-# Runs only after CI succeeded on a pushed v*.*.* tag. CI does all checks and tests; the release
-# publishes exactly the build artifact CI tested and does no testing or building of its own.
+# Runs only after CI succeeded on a pushed v*.*.* tag. CI builds, packages and tests the app on
+# Windows and Linux; the release publishes exactly those packages and builds nothing itself.
 on:
   workflow_run:
     workflows: [CI]
@@ -9,14 +9,12 @@ on:
 
 permissions:
   contents: write   # create GitHub Releases and upload assets
-  actions: read     # download the build artifact from the CI run
-  pages: write      # deploy the web app
-  id-token: write
+  actions: read     # download the packages from the CI run
 
 jobs:
-  # ------------------------------------------------------------------ v0.2+ web app (v0.1.x were the Python app)
-  web:
-    name: Publish the web app
+  # ------------------------------------------------------------------ v0.3+ desktop app (v0.2.x was the web app, v0.1.x the Python app)
+  desktop:
+    name: Publish the portable desktop builds
     # for a tag push, head_branch is the tag name
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
@@ -32,7 +30,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      # the version comes from the tag: CI built this artifact with APP_VERSION=$TAG
+      # the version comes from the tag: CI built the packages with APP_VERSION=$TAG
       - name: Tag must be a version and point at the tested commit
         run: |
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -45,36 +43,26 @@ jobs:
             exit 1
           fi
 
-      # exactly the build that CI type-checked, unit-tested and end-to-end tested
+      # exactly the packages that CI end-to-end tested
       - uses: actions/download-artifact@v4
         with:
-          name: web-build
-          path: dist
+          pattern: package-*
+          path: packages
+          merge-multiple: true
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Zip the static site
-        run: cd dist && zip -r "../Freeform-Planner-$TAG-web.zip" .
+      - name: Check the packages
+        run: |
+          ls -l packages
+          test -f "packages/Freeform-Planner-$TAG-win-x64.zip"
+          test -f "packages/Freeform-Planner-$TAG-linux-x86_64.AppImage"
+          test -f "packages/Freeform-Planner-$TAG-linux-x64.tar.gz"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           name: "Release ${{ env.TAG }}"
-          files: Freeform-Planner-${{ env.TAG }}-web.zip
+          files: packages/*
           generate_release_notes: true
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  pages:
-    name: Deploy to GitHub Pages
-    needs: web
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

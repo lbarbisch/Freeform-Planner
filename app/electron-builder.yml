@@ -1,0 +1,40 @@
+# Portable builds only: no installer, no auto-update, no file associations.
+#   Windows: zip of the unpacked app      Linux: AppImage + tar.gz
+appId: io.github.lbarbisch.freeform-planner
+productName: Freeform-Planner
+executableName: Freeform-Planner
+copyright: GPL-3.0-or-later
+directories:
+  output: release
+# the renderer (dist/) and the main process (dist-electron/) are bundled: no node_modules
+files:
+  - dist/**/*
+  - dist-electron/*.cjs
+  - package.json
+  - "!**/node_modules/**"
+extraResources:
+  - from: library/builtin
+    to: library/builtin
+  - from: examples
+    to: examples
+electronLanguages: [en-US]
+win:
+  target:
+    - target: zip
+      arch: [x64]
+  artifactName: Freeform-Planner-v${version}-win-${arch}.${ext}
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+  category: Engineering
+  # SpaceMouse access for Chromium WebHID (see README)
+  extraResources:
+    - from: linux/70-spacemouse.rules
+      to: linux/70-spacemouse.rules
+  artifactName: Freeform-Planner-v${version}-linux-${arch}.${ext}
+  synopsis: Plan freeform / point-to-point electronic circuits in 3D
+appImage:
+  artifactName: Freeform-Planner-v${version}-linux-x86_64.${ext}

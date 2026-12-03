@@ -1,0 +1,24 @@
+{
+ "id": "LED5MM",
+ "name": "LED5MM",
+ "description": "LED, 5mm",
+ "group": "Diodes",
+ "symbolId": "LED5MM",
+ "defaultValue": "LED",
+ "variants": [
+  {
+   "footprintId": "LED5MM_A",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  },
+  {
+   "footprintId": "LED5MM_B",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  }
+ ]
+}

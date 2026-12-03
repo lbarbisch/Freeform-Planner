@@ -1,0 +1,47 @@
+{
+ "id": "TO92",
+ "name": "TO92",
+ "model": {
+  "kind": "file",
+  "path": "models/TO92"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    2.4,
+    -12,
+    0
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    0,
+    -12,
+    0
+   ]
+  },
+  {
+   "number": "3",
+   "position": [
+    -2.4,
+    -12,
+    0
+   ]
+  }
+ ],
+ "isWire": false
+}

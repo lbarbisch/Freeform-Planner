@@ -1,0 +1,24 @@
+{
+ "id": "CAP",
+ "name": "CAP",
+ "description": "Unpolarized capacitor",
+ "group": "Passives",
+ "symbolId": "CAP",
+ "defaultValue": "100n",
+ "variants": [
+  {
+   "footprintId": "CAPTHT",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  },
+  {
+   "footprintId": "CAP0603",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+  // main process and preload script (Node.js + Electron)
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["electron/**/*.ts", "src/core/**/*.ts", "tools/build-electron.ts", "tools/dev.ts"],
+  "exclude": ["src/core/**/*.test.ts"]
+}

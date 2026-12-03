@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { computeAirwires, deriveNetlist, layoutWireLabel, resolvePlacement, type Airwire, type ExportGroup, type FootprintDef, type Project, type Quat, type Vec3 } from '../core';
-import { applyModelTransform, cloneWithMaterials, loadModel, setHighlight } from './models';
+import { applyModelTransform, cloneWithMaterials, loadModel, modelKey as modelKeyOf, setHighlight } from './models';
 
 export type Pick = { kind: 'placement'; id: string } | { kind: 'wire'; id: string } | { kind: 'airwire'; index: number } | null;
 
@@ -185,7 +185,7 @@ export class LayoutScene {
   }
 
   private syncEntry(id: string, fp: FootprintDef, position: Vec3, rotation: Quat, pick: Pick): void {
-    const modelKey = JSON.stringify([fp.model.kind === 'asset' ? fp.model.path : fp.model, fp.modelRotation, fp.modelOffset, fp.modelScale]);
+    const modelKey = JSON.stringify([modelKeyOf(fp.model), fp.modelRotation, fp.modelOffset, fp.modelScale]);
     let entry = this.entries.get(id);
     if (entry && (entry.footprintId !== fp.id || entry.modelKey !== modelKey)) {
       this.scene.remove(entry.object);

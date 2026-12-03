@@ -1,0 +1,58 @@
+{
+ "id": "+5V",
+ "name": "+5V",
+ "refPrefix": "#PWR",
+ "graphics": [
+  {
+   "kind": "line",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     -1
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ]
+   ],
+   "fill": false
+  }
+ ],
+ "pins": [
+  {
+   "number": "1",
+   "name": "+5V",
+   "at": [
+    0,
+    0
+   ],
+   "dir": "up",
+   "length": 0
+  }
+ ],
+ "refAt": [
+  0,
+  0
+ ],
+ "valueAt": [
+  0,
+  -2
+ ],
+ "showPinNumbers": false,
+ "showPinNames": false,
+ "power": true
+}

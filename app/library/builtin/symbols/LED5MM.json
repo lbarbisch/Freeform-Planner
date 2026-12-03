@@ -1,0 +1,148 @@
+{
+ "id": "LED5MM",
+ "name": "LED5MM",
+ "refPrefix": "D",
+ "graphics": [
+  {
+   "kind": "line",
+   "points": [
+    [
+     -2,
+     -1
+    ],
+    [
+     -2,
+     1
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     -2,
+     0
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     0.3,
+     -2.5
+    ],
+    [
+     -0.1,
+     -2.5
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     -0.9,
+     -1.3
+    ],
+    [
+     0.3,
+     -2.5
+    ],
+    [
+     0.3,
+     -2.1
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     0,
+     1
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     -1.9,
+     -1.3
+    ],
+    [
+     -0.7,
+     -2.5
+    ],
+    [
+     -0.7,
+     -2.1
+    ],
+    [
+     -0.7,
+     -2.5
+    ],
+    [
+     -1.1,
+     -2.5
+    ]
+   ],
+   "fill": false
+  }
+ ],
+ "pins": [
+  {
+   "number": "1",
+   "name": "K",
+   "at": [
+    -4,
+    0
+   ],
+   "dir": "right",
+   "length": 2
+  },
+  {
+   "number": "2",
+   "name": "A",
+   "at": [
+    2,
+    0
+   ],
+   "dir": "left",
+   "length": 2
+  }
+ ],
+ "refAt": [
+  0.4,
+  -1.4
+ ],
+ "valueAt": [
+  -0.8,
+  2.2
+ ],
+ "showPinNumbers": false,
+ "showPinNames": false,
+ "power": false
+}

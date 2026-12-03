@@ -3,11 +3,11 @@ import {
   autoPinMap,
   duplicateItem,
   groupParts,
-  mergeLibraries,
   newFootprint,
   newPart,
   newSymbol,
   removeItem,
+  renameItem,
   uniqueId,
   upsert,
   usages,
@@ -15,16 +15,19 @@ import {
   validatePart,
   validateSymbol,
 } from './libraryCommands';
-import { emptyLibrary, type Library } from './model';
+import { emptyLibrarySet, type LibrarySet } from './model';
 import { testLibrary } from './testing';
 
-const lib = (): Library => ({ ...emptyLibrary('t'), ...testLibrary() });
+const lib = (): LibrarySet => testLibrary();
 
 describe('library commands', () => {
   it('creates unique ids from names', () => {
     expect(uniqueId(' My part! ', {})).toBe('My_part');
     expect(uniqueId('RES', { RES: 1, RES_2: 1 })).toBe('RES_3');
     expect(uniqueId('***', {})).toBe('ITEM');
+    // IDs are file names: unique ignoring case, no reserved names
+    expect(uniqueId('res', { RES: 1 })).toBe('res_2');
+    expect(uniqueId('CON', {})).toBe('CON_2');
   });
 
   it('creates new items with unique ids', () => {
@@ -32,7 +35,7 @@ describe('library commands', () => {
     expect(newSymbol(l, 'R').id).toBe('R_2');
     expect(newFootprint(l).pins).toHaveLength(2);
     expect(newPart(l).symbolId).toBe('D');
-    expect(newPart(emptyLibrary()).symbolId).toBe('');
+    expect(newPart(emptyLibrarySet()).symbolId).toBe('');
   });
 
   it('upserts, duplicates and removes', () => {
@@ -70,13 +73,18 @@ describe('library commands', () => {
     expect(groups[1]!.parts.map((p) => p.id)).toEqual(['GND']);
   });
 
-  it('merges libraries', () => {
-    const base = emptyLibrary();
-    const a = mergeLibraries(base, testLibrary(), false);
-    expect(a.added).toBe(10);
-    const b = mergeLibraries(a.library, testLibrary(), false);
-    expect(b).toMatchObject({ added: 0, skipped: 10 });
-    expect(mergeLibraries(a.library, testLibrary(), true).added).toBe(10);
+  it('renames items and follows plain references of the same library', () => {
+    const r = renameItem(lib(), 'footprints', 'R_SHORT', 'R_0603');
+    expect(r.error).toBeNull();
+    expect(r.library.footprints.R_SHORT).toBeUndefined();
+    expect(r.library.footprints.R_0603!.id).toBe('R_0603');
+    expect(r.library.parts.RES!.variants.map((v) => v.footprintId)).toEqual(['R_LONG', 'R_0603']);
+    expect(r.library.parts.DIODE!.variants[0]!.footprintId).toBe('R_0603');
+    const s = renameItem(lib(), 'symbols', 'R', 'RESISTOR');
+    expect(s.library.parts.RES!.symbolId).toBe('RESISTOR');
+    expect(renameItem(lib(), 'parts', 'RES', 'diode').error).toMatch(/only in case/);
+    expect(renameItem(lib(), 'parts', 'RES', 'a:b').error).toMatch(/may only contain/);
+    expect(renameItem(lib(), 'parts', 'RES', 'RES').library).toEqual(lib());
   });
 });
 

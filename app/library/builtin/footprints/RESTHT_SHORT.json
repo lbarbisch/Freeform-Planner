@@ -1,0 +1,39 @@
+{
+ "id": "RESTHT_SHORT",
+ "name": "RESTHT SHORT",
+ "model": {
+  "kind": "file",
+  "path": "models/RESTHT_SHORT"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    7.5,
+    0,
+    0
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -7.5,
+    0,
+    0
+   ]
+  }
+ ],
+ "isWire": false
+}

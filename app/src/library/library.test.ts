@@ -3,10 +3,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { computeAirwires, deriveNetlist, emptyProject, instancePinPoints, loadProject, placePart, round3, symbolOf, validatePart, validateSymbol, type Vec3 } from '../core';
-import { builtinLibrary as lib } from './builtin';
+import { builtinLibrary, builtinFolder } from './testBuiltin';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, '..', '..');
+const { parsed, named: builtin, combined } = builtinLibrary();
+const lib = parsed.items;
 
 describe('built-in library', () => {
   it('has the parts of v0.1.x', () => {
@@ -36,10 +38,17 @@ describe('built-in library', () => {
     }
   });
 
+  it('loads without errors from its folder', () => {
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.meta.name).toBe('builtin');
+  });
+
   it.each(Object.values(lib.footprints))('footprint $id has its model files', (fp) => {
-    if (fp.model.kind !== 'asset') return;
-    expect(existsSync(join(appRoot, 'public', `${fp.model.path}.obj`))).toBe(true);
-    expect(existsSync(join(appRoot, 'public', `${fp.model.path}.mtl`))).toBe(true);
+    if (fp.model.kind !== 'file') return;
+    expect(existsSync(join(builtinFolder, `${fp.model.path}.obj`))).toBe(true);
+    expect(existsSync(join(builtinFolder, `${fp.model.path}.mtl`))).toBe(true);
+    expect(parsed.models).toContain(fp.model.path);
   });
 });
 
@@ -47,7 +56,7 @@ describe('golden corpus', () => {
   const fixture = (name: string) => JSON.parse(readFileSync(join(appRoot, 'fixtures', name), 'utf-8')) as unknown;
 
   it('v0.1.1 example project: same nets and the same airwires as the Python version', () => {
-    const { project, warnings } = loadProject(fixture('v0.1.1-transistor-blinker.legacy.json'), lib);
+    const { project, warnings } = loadProject(fixture('v0.1.1-transistor-blinker.legacy.json'), combined);
     expect(warnings).toEqual([]);
     expect(Object.keys(project.layout.placements)).toHaveLength(12);
     expect(Object.keys(project.layout.wires)).toHaveLength(4);
@@ -70,10 +79,26 @@ describe('golden corpus', () => {
     }
   });
 
-  it.each(['v2.0-transistor-blinker.ffp.json'].filter((f) => existsSync(join(appRoot, 'fixtures', f))))('%s loads without warnings', (name) => {
-    const { warnings, project } = loadProject(fixture(name), lib);
+  it.each(['v2.0-transistor-blinker.ffp.json', 'format2-transistor-blinker.ffp.json'])('%s loads without warnings', (name) => {
+    const { warnings, project } = loadProject(fixture(name), combined, { builtin });
     expect(warnings).toEqual([]);
+    expect(project.formatVersion).toBe(2);
     expect(computeAirwires(project).length).toBeGreaterThan(0);
+  });
+
+  it('format 1 files get built-in origins and built-in model files', () => {
+    const { project } = loadProject(fixture('v2.0-transistor-blinker.ffp.json'), combined, { builtin });
+    expect(project.library.parts.RES!.origin).toEqual({ library: builtin.uuid, libraryName: 'builtin', id: 'RES' });
+    const fp = Object.values(project.library.footprints).find((f) => f.model.kind === 'file')!;
+    expect(fp.model).toMatchObject({ kind: 'file', library: builtin.uuid });
+  });
+
+  it('format 2 fixture: embedded models are stored once and restored', () => {
+    const data = fixture('format2-transistor-blinker.ffp.json') as { models: Record<string, unknown> };
+    const { project } = loadProject(data, combined, { builtin });
+    const embedded = Object.values(project.library.footprints).filter((f) => f.model.kind === 'embedded');
+    expect(embedded.length).toBeGreaterThan(0);
+    expect(Object.keys(data.models).length).toBeLessThanOrEqual(embedded.length);
   });
 });
 
@@ -82,7 +107,7 @@ describe('multi-subpart parts', () => {
     const tl = lib.symbols.TL072!;
     expect(validateSymbol(tl)).toEqual([]);
     expect(validatePart(lib, lib.parts.TL072!)).toEqual([]);
-    const r = placePart(emptyProject(), lib, 'TL072', [0, 0]);
+    const r = placePart(emptyProject(), combined, 'TL072', [0, 0]);
     const pins = r.ids.map((id) => {
       const inst = r.project.schematic.instances[id]!;
       return instancePinPoints(inst, symbolOf(r.project, inst)!).map((p) => p.pin);

@@ -1,0 +1,9 @@
+{
+ "id": "+12V",
+ "name": "+12V",
+ "description": "Power symbol",
+ "group": "Power",
+ "symbolId": "+12V",
+ "defaultValue": "+12V",
+ "variants": []
+}

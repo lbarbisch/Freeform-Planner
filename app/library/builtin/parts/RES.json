@@ -1,0 +1,31 @@
+{
+ "id": "RES",
+ "name": "RES",
+ "description": "Resistor",
+ "group": "Passives",
+ "symbolId": "RES",
+ "defaultValue": "10k",
+ "variants": [
+  {
+   "footprintId": "RESTHT",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  },
+  {
+   "footprintId": "RESTHT_SHORT",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  },
+  {
+   "footprintId": "RES0603",
+   "pinMap": {
+    "1": "1",
+    "2": "2"
+   }
+  }
+ ]
+}

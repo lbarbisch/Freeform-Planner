@@ -1,0 +1,39 @@
+{
+ "id": "LED5MM_B",
+ "name": "LED5MM B",
+ "model": {
+  "kind": "file",
+  "path": "models/LED5MM_SHORT"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    1.3,
+    0,
+    0
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -1.3,
+    0,
+    0
+   ]
+  }
+ ],
+ "isWire": false
+}

@@ -1,0 +1,26 @@
+{
+ "id": "BC557",
+ "name": "BC557",
+ "description": "PNP transistor, collector/base/emitter",
+ "group": "Transistors",
+ "symbolId": "BC557",
+ "defaultValue": "BC557",
+ "variants": [
+  {
+   "footprintId": "TO92",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3"
+   }
+  },
+  {
+   "footprintId": "SOT23_3",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3"
+   }
+  }
+ ]
+}

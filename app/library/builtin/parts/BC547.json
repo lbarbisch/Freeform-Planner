@@ -1,0 +1,26 @@
+{
+ "id": "BC547",
+ "name": "BC547",
+ "description": "NPN transistor, collector/base/emitter",
+ "group": "Transistors",
+ "symbolId": "BC547",
+ "defaultValue": "BC547",
+ "variants": [
+  {
+   "footprintId": "TO92",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3"
+   }
+  },
+  {
+   "footprintId": "SOT23_3",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3"
+   }
+  }
+ ]
+}

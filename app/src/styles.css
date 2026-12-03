@@ -699,6 +699,11 @@ text.selected {
   height: 100%;
   min-height: 0;
 }
+/* banners (read-only, conflicts) come and go between the toolbar and the body */
+.library-view {
+  display: flex;
+  flex-direction: column;
+}
 /* no toolbar: the menus live in the app bar */
 .schematic-view,
 .layout-view {
@@ -812,6 +817,7 @@ text.selected {
 .library-body {
   display: grid;
   grid-template-columns: 250px 1fr;
+  flex: 1;
   min-height: 0;
 }
 .library-list {
@@ -835,6 +841,8 @@ text.selected {
   min-height: 0;
   min-width: 0;
   overflow: auto;
+  display: flex;
+  flex-direction: column;
 }
 .empty-hint {
   color: var(--muted);
@@ -924,4 +932,167 @@ text.selected {
 }
 .add-pin-row .field {
   margin-bottom: 0;
+}
+
+/* ------------------------------------------------------------------ desktop: files and libraries */
+
+.menu-label {
+  padding: 4px 12px 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.menu-path {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+}
+
+.library-select span {
+  color: var(--muted);
+}
+
+.library-select select {
+  min-width: 180px;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+
+.banner.warning {
+  background: color-mix(in srgb, var(--warning) 18%, var(--panel));
+}
+
+.banner.error {
+  background: color-mix(in srgb, var(--error) 16%, var(--panel));
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  vertical-align: middle;
+}
+
+.badge.error {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.duplicate-into {
+  margin: 4px 0 8px;
+}
+
+.item-id-row {
+  max-width: 420px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 8px 12px 0;
+}
+
+.editor-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-fieldset > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.library-manager section {
+  margin-bottom: 16px;
+}
+
+.library-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.library-rows:empty {
+  display: none;
+}
+
+.library-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.library-row:last-child {
+  border-bottom: 0;
+}
+
+.library-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.library-row-main small {
+  overflow-wrap: anywhere;
+}
+
+.library-row-actions,
+.row-buttons {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.picker-library-name {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: var(--view-schematic);
+}
+
+.source-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.check-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
 }

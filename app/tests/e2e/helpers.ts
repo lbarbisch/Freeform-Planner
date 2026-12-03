@@ -1,16 +1,23 @@
 import { expect, type Page } from '@playwright/test';
 import type { Project } from '../../src/core';
 
-/** Opens the app with empty browser storage and fails the test on console errors. */
+/** Waits until the window has loaded settings, libraries and its document; returns the console
+ * errors seen from then on (tests expect none). */
 export async function openApp(page: Page): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   return errors;
+}
+
+/** Shows a library in the library view (F3): 'builtin' or a library name. */
+export async function selectLibrary(page: Page, name: string): Promise<void> {
+  await page.keyboard.press('F3');
+  const handle = await page.evaluate((n) => window.__ffp!.getState().libraries.find((l) => l.handle === n || l.meta?.name === n)?.handle, name);
+  await page.getByTestId('library-select').selectOption(handle!);
 }
 
 export async function getProject(page: Page): Promise<Project> {

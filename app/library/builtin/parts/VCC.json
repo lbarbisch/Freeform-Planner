@@ -1,0 +1,9 @@
+{
+ "id": "VCC",
+ "name": "VCC",
+ "description": "Power symbol",
+ "group": "Power",
+ "symbolId": "VCC",
+ "defaultValue": "VCC",
+ "variants": []
+}

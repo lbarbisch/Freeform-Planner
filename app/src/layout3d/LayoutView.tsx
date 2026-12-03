@@ -21,7 +21,7 @@ import {
   type Vec3,
 } from '../core';
 import { apply, endGesture, getState, notify, project as currentProject, select, setState, useApp } from '../app/store';
-import { downloadBlob } from '../app/persistence';
+import { errorMessage, host } from '../app/host';
 import { NumberField } from '../app/fields';
 import { isTypingTarget } from '../app/keyboard';
 import { keyCombo, keyLabel } from '../app/settings';
@@ -44,6 +44,8 @@ export function LayoutView() {
   const selection = useApp((s) => s.selection);
   const settings = useApp((s) => s.settings);
   const spaceMouse = useApp((s) => s.spaceMouse);
+  // model files of a library changed on disk: rebuild the parts that use them
+  const libraries = useApp((s) => s.libraries);
   const [gizmo, setGizmo] = useState<GizmoMode>('translate');
   const [airwire, setAirwire] = useState<number | null>(null);
   const [airwires, setAirwires] = useState<Airwire[]>([]);
@@ -121,7 +123,7 @@ export function LayoutView() {
     scene.airwireThickness = settings.airwireThickness;
     scene.update(project, selectedIds, gizmo, { translate: settings.translationIncrement, rotate: settings.rotationIncrement });
     sceneRef.current?.selectAirwire(airwire);
-  }, [project, selectedIds, gizmo, settings, airwire]);
+  }, [project, selectedIds, gizmo, settings, airwire, libraries]);
 
   // ---------------------------------------------------------------- actions
 
@@ -161,9 +163,10 @@ export function LayoutView() {
     if (!scene) return;
     const base = (getState().fileName ?? currentProject().name ?? 'layout').replace(/\.ffp\.json$|\.json$/i, '');
     const { obj, mtl } = writeObj(scene.collectExport(), `${base}.mtl`);
-    downloadBlob(`${base}.obj`, new Blob([obj], { type: 'model/obj' }));
-    downloadBlob(`${base}.mtl`, new Blob([mtl], { type: 'text/plain' }));
-    notify('info', `Exported ${base}.obj and ${base}.mtl`);
+    void host.project.exportObj(`${base}.obj`, obj, mtl).then(
+      (path) => path && notify('info', `Exported ${path.split(/[\\/]/).pop()} and its .mtl file`),
+      (e: unknown) => notify('error', `Could not export: ${errorMessage(e)}`),
+    );
   }, []);
 
   // ---------------------------------------------------------------- app bar menus

@@ -1,0 +1,31 @@
+{
+ "id": "PIN",
+ "name": "PIN",
+ "model": {
+  "kind": "file",
+  "path": "models/PIN"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "isWire": false
+}

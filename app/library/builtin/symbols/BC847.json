@@ -1,0 +1,135 @@
+{
+ "id": "BC847",
+ "name": "BC847",
+ "refPrefix": "Q",
+ "graphics": [
+  {
+   "kind": "line",
+   "points": [
+    [
+     0.5,
+     -0.5
+    ],
+    [
+     2,
+     -2
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     0.5,
+     0.5
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     0.5,
+     -1.5
+    ],
+    [
+     0.5,
+     1.5
+    ],
+    [
+     0.5,
+     1.5
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     1,
+     1.4
+    ],
+    [
+     1.4,
+     1
+    ],
+    [
+     1.8,
+     1.8
+    ],
+    [
+     1,
+     1.4
+    ],
+    [
+     1,
+     1.4
+    ]
+   ],
+   "fill": true
+  },
+  {
+   "kind": "circle",
+   "center": [
+    1,
+    0
+   ],
+   "radius": 2.22,
+   "fill": false
+  }
+ ],
+ "pins": [
+  {
+   "number": "1",
+   "name": "B",
+   "at": [
+    -4,
+    0
+   ],
+   "dir": "right",
+   "length": 4.5
+  },
+  {
+   "number": "2",
+   "name": "E",
+   "at": [
+    2,
+    4
+   ],
+   "dir": "up",
+   "length": 2
+  },
+  {
+   "number": "3",
+   "name": "C",
+   "at": [
+    2,
+    -4
+   ],
+   "dir": "down",
+   "length": 2
+  }
+ ],
+ "refAt": [
+  4,
+  -1
+ ],
+ "valueAt": [
+  4,
+  1
+ ],
+ "showPinNumbers": true,
+ "showPinNames": false,
+ "power": false
+}

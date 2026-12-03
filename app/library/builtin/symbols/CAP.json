@@ -1,0 +1,68 @@
+{
+ "id": "CAP",
+ "name": "CAP",
+ "refPrefix": "C",
+ "graphics": [
+  {
+   "kind": "line",
+   "points": [
+    [
+     -1.6,
+     0.6
+    ],
+    [
+     1.6,
+     0.6
+    ]
+   ],
+   "fill": false
+  },
+  {
+   "kind": "line",
+   "points": [
+    [
+     -1.6,
+     -0.6
+    ],
+    [
+     1.6,
+     -0.6
+    ]
+   ],
+   "fill": false
+  }
+ ],
+ "pins": [
+  {
+   "number": "1",
+   "name": "",
+   "at": [
+    0,
+    -3
+   ],
+   "dir": "down",
+   "length": 2.2
+  },
+  {
+   "number": "2",
+   "name": "",
+   "at": [
+    0,
+    3
+   ],
+   "dir": "up",
+   "length": 2.2
+  }
+ ],
+ "refAt": [
+  2,
+  -0.5
+ ],
+ "valueAt": [
+  2,
+  1
+ ],
+ "showPinNumbers": false,
+ "showPinNames": false,
+ "power": false
+}

@@ -1,0 +1,39 @@
+{
+ "id": "PORT",
+ "name": "PORT",
+ "refPrefix": "H",
+ "graphics": [
+  {
+   "kind": "circle",
+   "center": [
+    0,
+    -1
+   ],
+   "radius": 1,
+   "fill": false
+  }
+ ],
+ "pins": [
+  {
+   "number": "1",
+   "name": "1",
+   "at": [
+    0,
+    2
+   ],
+   "dir": "up",
+   "length": 2
+  }
+ ],
+ "refAt": [
+  0,
+  -3.5
+ ],
+ "valueAt": [
+  0,
+  -2.2
+ ],
+ "showPinNumbers": false,
+ "showPinNames": false,
+ "power": false
+}

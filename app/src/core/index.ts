@@ -9,3 +9,7 @@ export * from './objExport';
 export * from './symbols';
 export * from './units';
 export * from './libraryCommands';
+export * from './libraryFolder';
+export * from './libraryRefs';
+export * from './projectLibrary';
+export * from './sha256';

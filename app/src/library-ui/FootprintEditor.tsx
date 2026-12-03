@@ -1,21 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { naturalCompare, round, upsert, validateFootprint, type FootprintDef, type FootprintPin, type ModelSource, type Vec3 } from '../core';
-import { applyLibrary, setState, useApp } from '../app/store';
+import { naturalCompare, round, upsert, validateFootprint, type FootprintDef, type FootprintPin, type Vec3 } from '../core';
+import { errorMessage, host, type LibraryInfo } from '../app/host';
+import { applyLibrary, builtinLibraryInfo, notify, setState, useApp } from '../app/store';
 import { CheckField, Issues, NumberField, TextField } from '../app/fields';
 import { isTypingTarget } from '../app/keyboard';
-import { builtinLibrary } from '../library/builtin';
 import { eulerDeg, quatFromEulerDeg } from '../layout3d/models';
 import { attachSpaceMouse, spaceMouseMenu } from '../layout3d/spaceMouse';
 import { FootprintPreview, type PreviewSelection } from './FootprintPreview';
 
-declare const __MODEL_ASSETS__: string[];
-
 const AXES = ['X', 'Y', 'Z'] as const;
 
-export function FootprintEditor({ footprint }: { footprint: FootprintDef }) {
+/** Edits a footprint of `library`. Its model files live in the library's models/ folder. */
+export function FootprintEditor({ footprint, library }: { footprint: FootprintDef; library: LibraryInfo }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<FootprintPreview | null>(null);
-  const library = useApp((s) => s.library);
+  const builtin = useApp((s) => builtinLibraryInfo(s));
   const spaceMouse = useApp((s) => s.spaceMouse);
   const [addByClick, setAddByClick] = useState(false);
   const [selection, setSelection] = useState<PreviewSelection>(null);
@@ -30,11 +29,11 @@ export function FootprintEditor({ footprint }: { footprint: FootprintDef }) {
     fpRef.current = footprint;
   });
 
-  // models shipped with the app (public/models) plus any asset paths the libraries reference
-  const models = useMemo(() => {
-    const paths = [builtinLibrary, library].flatMap((l) => Object.values(l.footprints).map((f) => (f.model.kind === 'asset' ? f.model.path : null)));
-    return [...new Set([...__MODEL_ASSETS__, ...paths.filter((p) => p !== null)])].sort(naturalCompare);
-  }, [library]);
+  // the library's own models; built-in models are copied into the library when picked
+  const models = useMemo(() => [...library.models].sort(naturalCompare), [library.models]);
+  const builtinModels = useMemo(() => (builtin && builtin.handle !== library.handle ? [...builtin.models].sort(naturalCompare) : []), [builtin, library.handle]);
+  // the preview loads model files from this library
+  const shown = useMemo<FootprintDef>(() => (footprint.model.kind === 'file' && library.meta ? { ...footprint, model: { ...footprint.model, library: library.meta.id } } : footprint), [footprint, library.meta]);
 
   const update = (patch: Partial<FootprintDef>) => applyLibrary((l) => upsert(l, 'footprints', { ...fpRef.current, ...patch }));
 
@@ -73,8 +72,8 @@ export function FootprintEditor({ footprint }: { footprint: FootprintDef }) {
   }, [modelMode, footprint.id]);
 
   useEffect(() => {
-    previewRef.current?.show(footprint);
-  }, [footprint]);
+    previewRef.current?.show(shown);
+  }, [shown]);
 
   useEffect(() => {
     const preview = previewRef.current;
@@ -131,14 +130,30 @@ export function FootprintEditor({ footprint }: { footprint: FootprintDef }) {
       return s.index > i ? { kind: 'pin', index: s.index - 1 } : s;
     });
   };
-  const setModel = (value: string) => {
-    if (value === 'embedded') return;
-    const model: ModelSource = value === 'none' ? { kind: 'none' } : { kind: 'asset', path: value };
-    update({ model });
+  const setModel = async (value: string) => {
+    if (value === 'none') return update({ model: { kind: 'none' } });
+    if (value.startsWith('builtin:') && builtin) {
+      try {
+        const path = await host.libraries.copyModel(builtin.handle, value.slice('builtin:'.length), library.handle);
+        update({ model: { kind: 'file', path } });
+      } catch (e) {
+        notify('error', `Could not copy the model: ${errorMessage(e)}`);
+      }
+      return;
+    }
+    update({ model: { kind: 'file', path: value } });
+  };
+  const importModel = async () => {
+    try {
+      const path = await host.libraries.importModel(library.handle);
+      if (path) update({ model: { kind: 'file', path } });
+    } catch (e) {
+      notify('error', `Could not import the model: ${errorMessage(e)}`);
+    }
   };
 
   const rotation = eulerDeg(footprint.modelRotation);
-  const modelValue = footprint.model.kind === 'asset' ? footprint.model.path : footprint.model.kind;
+  const modelValue = footprint.model.kind === 'file' ? footprint.model.path : 'none';
 
   return (
     <div className="editor-split">
@@ -150,17 +165,32 @@ export function FootprintEditor({ footprint }: { footprint: FootprintDef }) {
         <TextField label="Name" value={footprint.name} onCommit={(name) => update({ name })} testId="footprint-name" />
         <label className="field">
           <span>3D model</span>
-          <select value={modelValue} onChange={(e) => setModel(e.target.value)} data-testid="footprint-model">
+          <select value={modelValue} onChange={(e) => void setModel(e.target.value)} data-testid="footprint-model">
             <option value="none">None (placeholder box)</option>
-            {footprint.model.kind === 'embedded' && <option value="embedded">Imported model (stored in the library)</option>}
-            {footprint.model.kind === 'asset' && !models.includes(footprint.model.path) && <option value={footprint.model.path}>{footprint.model.path} (missing)</option>}
-            {models.map((path) => (
-              <option key={path} value={path}>
-                {path.replace(/^models\//, '')}
-              </option>
-            ))}
+            {footprint.model.kind === 'file' && !models.includes(footprint.model.path) && <option value={footprint.model.path}>{footprint.model.path} (missing)</option>}
+            <optgroup label={`Models of ${library.meta?.name ?? 'this library'}`}>
+              {models.map((path) => (
+                <option key={path} value={path}>
+                  {path.replace(/^models\//, '')}
+                </option>
+              ))}
+            </optgroup>
+            {builtinModels.length > 0 && (
+              <optgroup label="Built-in models (copied into this library)">
+                {builtinModels.map((path) => (
+                  <option key={path} value={`builtin:${path}`}>
+                    {path.replace(/^models\//, '')}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
+        <div className="actions">
+          <button onClick={() => void importModel()} data-testid="import-model" title="Copy an OBJ file (and its MTL file) into the library's models folder">
+            Import model…
+          </button>
+        </div>
         <h4>Model position (mm)</h4>
         <div className="row transform-row">
           {AXES.map((axis, i) => (

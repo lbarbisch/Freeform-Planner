@@ -6,8 +6,10 @@
 import { z } from 'zod';
 import { round, round3, type Quat, type Vec2 } from './geometry';
 import { syncLayout } from './layout';
-import { CURRENT_FORMAT_VERSION, emptyProject, librarySchema, projectSchema, type LibrarySet, type Library, type Project, type SymbolInstance } from './model';
-import { embedPart, nextId, pruneLibrary } from './commands';
+import { CURRENT_FORMAT_VERSION, emptyProject, LIBRARY_KINDS, projectFileSchema, projectV1Schema, type LibraryItem, type LibrarySet, type Project, type ProjectV1, type SymbolInstance } from './model';
+import { embedPartKeyed, nextId, pruneLibrary } from './commands';
+import type { NamedLibrary } from './libraryRefs';
+import { packModels, unpackModels } from './projectLibrary';
 import { instancePinPoints, naturalCompare } from './netlist';
 
 export class FileFormatError extends Error {}
@@ -41,6 +43,8 @@ const LEGACY_SPACING: Vec2 = [24, 20];
 /** Old projects have no schematic. One is generated: every part is placed on a grid and each
  * connected pin gets a net label carrying the old net name, which reproduces the exact nets. */
 export function migrateLegacy(legacy: LegacyProject, library: LibrarySet, name = 'Imported project'): LoadResult {
+  // the library is the combined view: parts are found by the ID they had in v0.1.x
+  const byId = (kind: 'parts' | 'footprints', id: string) => library[kind][id] ?? Object.values(library[kind]).find((i) => i.origin?.id === id);
   let project = emptyProject(name);
   const designators = Object.keys(legacy.components)
     .filter((d) => legacy.components[d]!.value !== 'WIRE')
@@ -50,15 +54,16 @@ export function migrateLegacy(legacy: LegacyProject, library: LibrarySet, name =
 
   designators.forEach((designator, n) => {
     const c = legacy.components[designator]!;
-    const part = library.parts[c.value];
+    const part = byId('parts', c.value);
     if (!part) {
       warnings.push(`no library part "${c.value}" for ${designator}, skipped`);
       return;
     }
-    project = embedPart(project, library, part.id);
+    const embedded = embedPartKeyed(project, library, part.id);
+    project = embedded.project;
     const id = nextId('i', project.schematic.instances);
     const at: Vec2 = [(n % LEGACY_COLUMNS) * LEGACY_SPACING[0], Math.floor(n / LEGACY_COLUMNS) * LEGACY_SPACING[1]];
-    const instance: SymbolInstance = { id, partId: part.id, ref: designator, value: part.defaultValue, at, rotation: 0, mirror: false };
+    const instance: SymbolInstance = { id, partId: embedded.key, ref: designator, value: part.defaultValue, at, rotation: 0, mirror: false };
     project.schematic.instances[id] = instance;
     project.layout.placements[id] = {
       position: round3(c.position),
@@ -100,7 +105,7 @@ export function migrateLegacy(legacy: LegacyProject, library: LibrarySet, name =
       const shapes = Object.values(library.footprints)
         .filter((f) => f.isWire)
         .sort((a, b) => naturalCompare(a.id, b.id));
-      const footprint = (c.footprintId ? library.footprints[c.footprintId] : undefined) ?? shapes[c.footprint] ?? shapes[0];
+      const footprint = (c.footprintId ? byId('footprints', c.footprintId) : undefined) ?? shapes[c.footprint] ?? shapes[0];
       if (!footprint) continue;
       for (const f of shapes) project.library.footprints[f.id] = f;
       const id = nextId('lw', project.layout.wires);
@@ -114,6 +119,28 @@ export function migrateLegacy(legacy: LegacyProject, library: LibrarySet, name =
     }
   }
   return { project: syncLayout(project), warnings };
+}
+
+// ------------------------------------------------------------------ format 1
+
+/** Format 1 had no origins and referenced built-in models as app assets. Items whose ID exists
+ * in the built-in library are taken to come from it; asset models become model files of the
+ * built-in library (embedded on the next save). */
+export function migrateV1(p: ProjectV1, builtin: NamedLibrary | undefined): Project {
+  const library: LibrarySet = { symbols: {}, footprints: {}, parts: {} };
+  for (const kind of LIBRARY_KINDS) {
+    const target = library[kind] as Record<string, LibraryItem>;
+    for (const [key, item] of Object.entries(p.library[kind] as Record<string, LibraryItem>)) {
+      let next: LibraryItem = item;
+      if (builtin && key in builtin.items[kind]) next = { ...next, origin: { library: builtin.uuid, libraryName: builtin.name, id: key } };
+      if (kind === 'footprints' && builtin) {
+        const fp = next as LibrarySet['footprints'][string];
+        if (fp.model.kind === 'asset') next = { ...fp, model: { kind: 'file', path: fp.model.path, library: builtin.uuid } };
+      }
+      target[key] = next;
+    }
+  }
+  return { formatVersion: CURRENT_FORMAT_VERSION, kind: p.kind, name: p.name, libraries: [], library, schematic: p.schematic, layout: p.layout };
 }
 
 // ------------------------------------------------------------------ public API
@@ -131,8 +158,14 @@ export interface LoadResult {
   warnings: string[];
 }
 
-/** Parses any supported project file version and returns a current-version project. */
-export function loadProject(data: unknown, library: LibrarySet): LoadResult {
+export interface LoadOptions {
+  /** the built-in library, for guessing the origin of items in format 1 files */
+  builtin?: NamedLibrary;
+}
+
+/** Parses any supported project file version and returns a current-version project. `library`
+ * is the combined library, used for v0.1.x projects (they only name their parts). */
+export function loadProject(data: unknown, library: LibrarySet, opts: LoadOptions = {}): LoadResult {
   if (typeof data !== 'object' || data === null) throw new FileFormatError('Not a project file.');
   const version = (data as { formatVersion?: unknown }).formatVersion;
   if (version === 0) {
@@ -143,37 +176,33 @@ export function loadProject(data: unknown, library: LibrarySet): LoadResult {
   if (typeof version === 'number' && version > CURRENT_FORMAT_VERSION) {
     throw new FileFormatError(`This project was saved by a newer version (format ${version}). Please update Freeform-Planner.`);
   }
-  const parsed = projectSchema.safeParse(data);
+  if (version === 1) {
+    const v1 = projectV1Schema.safeParse(data);
+    if (!v1.success) throw new FileFormatError(`Invalid project file:\n${formatIssues(v1.error)}`);
+    return { project: syncLayout(migrateV1(v1.data, opts.builtin)), warnings: [] };
+  }
+  const parsed = projectFileSchema.safeParse(data);
   if (!parsed.success) throw new FileFormatError(`Invalid project file:\n${formatIssues(parsed.error)}`);
-  return { project: syncLayout(parsed.data), warnings: [] };
+  const { models, ...stored } = parsed.data;
+  const unpacked = unpackModels(stored.library, models);
+  return { project: syncLayout({ ...stored, library: unpacked.library }), warnings: unpacked.warnings };
 }
 
-export function loadProjectText(text: string, library: LibrarySet): LoadResult {
+export function loadProjectText(text: string, library: LibrarySet, opts: LoadOptions = {}): LoadResult {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     throw new FileFormatError('The file is not valid JSON.');
   }
-  return loadProject(data, library);
+  return loadProject(data, library, opts);
 }
 
+/** Project file text. Model texts are stored once in `models`; embed model files first (see
+ * embedFileModels) to make the file self-contained. */
 export function saveProjectText(project: Project): string {
-  return JSON.stringify(pruneLibrary(project), null, 1) + '\n';
-}
-
-export function loadLibrary(data: unknown): Library {
-  if (typeof data === 'object' && data !== null) {
-    const version = (data as { formatVersion?: unknown }).formatVersion;
-    if (typeof version === 'number' && version > CURRENT_FORMAT_VERSION) {
-      throw new FileFormatError(`This library was saved by a newer version (format ${version}).`);
-    }
-  }
-  const parsed = librarySchema.safeParse(data);
-  if (!parsed.success) throw new FileFormatError(`Invalid library file:\n${formatIssues(parsed.error)}`);
-  return parsed.data;
-}
-
-export function saveLibraryText(library: Library): string {
-  return JSON.stringify(library, null, 1) + '\n';
+  const pruned = pruneLibrary(project);
+  const { library, models } = packModels(pruned.library);
+  const { schematic, layout, ...head } = pruned;
+  return JSON.stringify({ ...head, library, models, schematic, layout }, null, 1) + '\n';
 }

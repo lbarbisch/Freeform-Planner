@@ -1,0 +1,47 @@
+{
+ "id": "SOT23_3",
+ "name": "SOT23 3",
+ "model": {
+  "kind": "file",
+  "path": "models/SOT23-3"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    -1.2,
+    1,
+    0
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -1.2,
+    -1,
+    0
+   ]
+  },
+  {
+   "number": "3",
+   "position": [
+    1.2,
+    0,
+    0
+   ]
+  }
+ ],
+ "isWire": false
+}

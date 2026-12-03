@@ -1,16 +1,28 @@
 import { useMemo } from 'react';
-import { autoPinMap, naturalCompare, partGroup, upsert, validatePart, type PartDef, type PartVariant } from '../core';
-import { applyLibrary, useApp } from '../app/store';
+import { autoPinMap, naturalCompare, partGroup, splitRef, upsert, validatePart, type LibrarySet, type PartDef, type PartVariant } from '../core';
+import { applyLibrary } from '../app/store';
 import { Issues, TextField } from '../app/fields';
 import { SymbolPreview } from '../schematic/SymbolGraphics';
 
-export function PartEditor({ part }: { part: PartDef }) {
-  const library = useApp((s) => s.library);
+/** Keys a part can use: own items first (plain IDs), then other libraries' items (name:ID). */
+function refKeys(all: Record<string, unknown>, ownName: string): string[] {
+  const keys = Object.keys(all).filter((k) => splitRef(k).library !== ownName);
+  const own = keys.filter((k) => splitRef(k).library === null).sort(naturalCompare);
+  return [...own, ...keys.filter((k) => splitRef(k).library !== null).sort(naturalCompare)];
+}
+
+/** `library` is everything the part can reference: its own library's items by ID and other
+ * libraries' items as name:ID (see scopeFor). */
+export function PartEditor({ part, scope: library, ownItems, libraryName }: { part: PartDef; scope: LibrarySet; ownItems: LibrarySet; libraryName: string }) {
   const issues = useMemo(() => validatePart(library, part), [library, part]);
   const symbol = library.symbols[part.symbolId];
-  const footprintIds = useMemo(() => Object.keys(library.footprints).sort(naturalCompare), [library.footprints]);
-  const symbolIds = useMemo(() => Object.keys(library.symbols).sort(naturalCompare), [library.symbols]);
-  const groups = useMemo(() => [...new Set(['Passives', 'Diodes', 'Transistors', 'Analog', 'Logic', 'Connectors', 'Power', ...Object.values(library.parts).map((p) => partGroup(library, p))])].sort(naturalCompare), [library]);
+  const footprintIds = useMemo(() => refKeys(library.footprints, libraryName), [library.footprints, libraryName]);
+  const symbolIds = useMemo(() => refKeys(library.symbols, libraryName), [library.symbols, libraryName]);
+  const label = (key: string, name: string) => {
+    const lib = splitRef(key).library;
+    return lib ? `${name} (${lib})` : name;
+  };
+  const groups = useMemo(() => [...new Set(['Passives', 'Diodes', 'Transistors', 'Analog', 'Logic', 'Connectors', 'Power', ...Object.values(ownItems.parts).map((p) => partGroup(library, p))])].sort(naturalCompare), [library, ownItems]);
 
   const update = (patch: Partial<PartDef>) => applyLibrary((l) => upsert(l, 'parts', { ...part, ...patch }));
   const setVariant = (i: number, v: PartVariant) => update({ variants: part.variants.map((x, j) => (j === i ? v : x)) });
@@ -41,7 +53,7 @@ export function PartEditor({ part }: { part: PartDef }) {
             {!symbol && <option value={part.symbolId}>(missing) {part.symbolId}</option>}
             {symbolIds.map((id) => (
               <option key={id} value={id}>
-                {library.symbols[id]!.name}
+                {label(id, library.symbols[id]!.name)}
               </option>
             ))}
           </select>
@@ -68,7 +80,7 @@ export function PartEditor({ part }: { part: PartDef }) {
                 {!fp && <option value={v.footprintId}>(missing) {v.footprintId}</option>}
                 {footprintIds.map((id) => (
                   <option key={id} value={id}>
-                    {library.footprints[id]!.name}
+                    {label(id, library.footprints[id]!.name)}
                   </option>
                 ))}
               </select>

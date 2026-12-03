@@ -1,0 +1,36 @@
+{
+ "id": "TL072",
+ "name": "TL072",
+ "description": "Dual Low-Noise JFET-Input Operational Amplifiers, DIP-8/SOIC-8",
+ "group": "Analog",
+ "symbolId": "TL072",
+ "defaultValue": "TL072",
+ "variants": [
+  {
+   "footprintId": "SOIC8",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3",
+    "4": "4",
+    "5": "5",
+    "6": "6",
+    "7": "7",
+    "8": "8"
+   }
+  },
+  {
+   "footprintId": "DIP8",
+   "pinMap": {
+    "1": "1",
+    "2": "2",
+    "3": "3",
+    "4": "4",
+    "5": "5",
+    "6": "6",
+    "7": "7",
+    "8": "8"
+   }
+  }
+ ]
+}

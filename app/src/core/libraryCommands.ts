@@ -1,9 +1,9 @@
 /** Pure edit operations and validation for libraries (used by the library editor). */
-import type { FootprintDef, Library, LibrarySet, PartDef, SymbolDef } from './model';
+import { validateItemId } from './libraryFolder';
+import { splitRef } from './libraryRefs';
+import type { FootprintDef, LibraryKind, LibrarySet, PartDef, SymbolDef } from './model';
 import { naturalCompare } from './netlist';
 import { itemUnit, unitCount, unitName } from './symbols';
-
-export type LibraryKind = 'symbols' | 'footprints' | 'parts';
 
 /** Group a part is listed under; power symbols without a group are listed under Power. */
 export function partGroup(lib: LibrarySet, part: PartDef): string {
@@ -21,14 +21,16 @@ export function groupParts(lib: LibrarySet, parts: PartDef[]): { group: string; 
   return [...groups.keys()].sort((a, b) => rank(a) - rank(b) || naturalCompare(a, b)).map((group) => ({ group, parts: groups.get(group)! }));
 }
 
-/** Turns a display name into an id that is unique within the collection. */
+/** Turns a display name into an id that is unique within the collection (ignoring case, since
+ * IDs are file names) and valid as a file name. */
 export function uniqueId(name: string, existing: Record<string, unknown>): string {
   const base = name.trim().replace(/[^A-Za-z0-9_+-]+/g, '_').replace(/^_+|_+$/g, '') || 'ITEM';
-  if (!(base in existing)) return base;
-  for (let n = 2; ; n++) if (!(`${base}_${n}` in existing)) return `${base}_${n}`;
+  const ids = Object.keys(existing);
+  if (validateItemId(base, ids) === null) return base;
+  for (let n = 2; ; n++) if (validateItemId(`${base}_${n}`, ids) === null) return `${base}_${n}`;
 }
 
-export function upsert<K extends LibraryKind>(lib: Library, kind: K, item: Library[K][string]): Library {
+export function upsert<K extends LibraryKind, L extends LibrarySet>(lib: L, kind: K, item: LibrarySet[K][string]): L {
   return { ...lib, [kind]: { ...lib[kind], [item.id]: item } };
 }
 
@@ -40,7 +42,7 @@ export function usages(lib: LibrarySet, kind: LibraryKind, id: string): string[]
   return users.map((p) => p.id).sort(naturalCompare);
 }
 
-export function removeItem(lib: Library, kind: LibraryKind, id: string): { library: Library; error: string | null } {
+export function removeItem<L extends LibrarySet>(lib: L, kind: LibraryKind, id: string): { library: L; error: string | null } {
   const used = usages(lib, kind, id);
   if (used.length) return { library: lib, error: `"${id}" is used by ${used.join(', ')}` };
   const items = { ...lib[kind] };
@@ -48,16 +50,16 @@ export function removeItem(lib: Library, kind: LibraryKind, id: string): { libra
   return { library: { ...lib, [kind]: items }, error: null };
 }
 
-export function duplicateItem<K extends LibraryKind>(lib: Library, kind: K, id: string): { library: Library; id: string | null } {
+export function duplicateItem<K extends LibraryKind, L extends LibrarySet>(lib: L, kind: K, id: string): { library: L; id: string | null } {
   const item = lib[kind][id];
   if (!item) return { library: lib, id: null };
   const newId = uniqueId(`${id}_copy`, lib[kind]);
   // items are plain JSON data
   const copy = { ...(JSON.parse(JSON.stringify(item)) as typeof item), id: newId, name: `${item.name} copy` };
-  return { library: upsert(lib, kind, copy as Library[K][string]), id: newId };
+  return { library: upsert(lib, kind, copy as LibrarySet[K][string]), id: newId };
 }
 
-export function newSymbol(lib: Library, name = 'NEW_SYMBOL'): SymbolDef {
+export function newSymbol(lib: LibrarySet, name = 'NEW_SYMBOL'): SymbolDef {
   return {
     id: uniqueId(name, lib.symbols),
     name,
@@ -75,7 +77,7 @@ export function newSymbol(lib: Library, name = 'NEW_SYMBOL'): SymbolDef {
   };
 }
 
-export function newFootprint(lib: Library, name = 'NEW_FOOTPRINT'): FootprintDef {
+export function newFootprint(lib: LibrarySet, name = 'NEW_FOOTPRINT'): FootprintDef {
   return {
     id: uniqueId(name, lib.footprints),
     name,
@@ -91,7 +93,7 @@ export function newFootprint(lib: Library, name = 'NEW_FOOTPRINT'): FootprintDef
   };
 }
 
-export function newPart(lib: Library, name = 'NEW_PART'): PartDef {
+export function newPart(lib: LibrarySet, name = 'NEW_PART'): PartDef {
   const symbolId = Object.keys(lib.symbols).sort()[0] ?? '';
   return { id: uniqueId(name, lib.parts), name, description: '', symbolId, defaultValue: name, variants: [] };
 }
@@ -192,20 +194,31 @@ export function validateFootprint(fp: FootprintDef): string[] {
   return issues;
 }
 
-/** Adds items of `other` to `lib`. Items with the same id are replaced when `overwrite` is set. */
-export function mergeLibraries(lib: Library, other: LibrarySet, overwrite: boolean): { library: Library; added: number; skipped: number } {
-  let added = 0;
-  let skipped = 0;
-  const next: Library = { ...lib, symbols: { ...lib.symbols }, footprints: { ...lib.footprints }, parts: { ...lib.parts } };
-  for (const kind of ['symbols', 'footprints', 'parts'] as const) {
-    for (const [id, item] of Object.entries(other[kind])) {
-      if (id in next[kind] && !overwrite) {
-        skipped++;
-        continue;
-      }
-      (next[kind] as Record<string, unknown>)[id] = item;
-      added++;
+/** Gives an item a new ID. References from parts of the same library (plain `ID`) follow;
+ * `error` explains why the ID cannot be used. */
+export function renameItem<L extends LibrarySet>(lib: L, kind: LibraryKind, from: string, to: string): { library: L; error: string | null } {
+  const item = lib[kind][from];
+  if (!item || from === to) return { library: lib, error: null };
+  const error = validateItemId(to, Object.keys(lib[kind]), from);
+  if (error) return { library: lib, error };
+  const items = { ...lib[kind] } as Record<string, unknown>;
+  delete items[from];
+  items[to] = { ...item, id: to };
+  let next = { ...lib, [kind]: items } as L;
+  if (kind !== 'parts') {
+    const parts: LibrarySet['parts'] = {};
+    for (const [id, part] of Object.entries(next.parts)) {
+      const map = (ref: string) => (splitRef(ref).library === null && ref === from ? to : ref);
+      parts[id] =
+        kind === 'symbols'
+          ? part.symbolId === from
+            ? { ...part, symbolId: to }
+            : part
+          : part.variants.some((v) => v.footprintId === from)
+            ? { ...part, variants: part.variants.map((v) => ({ ...v, footprintId: map(v.footprintId) })) }
+            : part;
     }
+    next = { ...next, parts };
   }
-  return { library: next, added, skipped };
+  return { library: next, error: null };
 }

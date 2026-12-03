@@ -1,0 +1,39 @@
+{
+ "id": "CAPTHT",
+ "name": "CAPTHT",
+ "model": {
+  "kind": "file",
+  "path": "models/CAPTHT"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    12.5,
+    0,
+    0
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -12.5,
+    0,
+    0
+   ]
+  }
+ ],
+ "isWire": false
+}

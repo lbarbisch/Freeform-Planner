@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { clickGrid, getProject, netNodes, openApp, placeParts } from './helpers';
 
 // RES pins: 1 at (0,-3), 2 at (0,3). LED5MM pins: K/1 at (-4,0), A/2 at (2,0).

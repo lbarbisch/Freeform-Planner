@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
+import { type Page } from '@playwright/test';
+import { expect, queueDialog, test } from './fixtures';
 import { getProject, openApp, partOnScreen, waitForLayout } from './helpers';
 
 async function openExample(page: Page) {
@@ -147,15 +148,16 @@ test.describe('3D layout', () => {
     expect(t.rotation[3]).toBeCloseTo(Math.SQRT1_2);
   });
 
-  test('export OBJ writes all parts and airwires', async ({ page }) => {
+  test('export OBJ writes all parts and airwires', async ({ page, app }, testInfo) => {
     await openApp(page);
     await openExample(page);
-    const downloads: string[] = [];
-    page.on('download', async (d) => downloads.push(readFileSync((await d.path())!, 'utf-8')));
+    const target = testInfo.outputPath('scene.obj');
+    await queueDialog(app, { type: 'save', path: target });
     await page.getByRole('button', { name: 'File' }).click();
     await page.getByTestId('export-obj').click();
-    await expect.poll(() => downloads.length).toBe(2);
-    const obj = downloads.find((d) => d.startsWith('# Freeform-Planner 3D scene export'))!;
+    await expect.poll(() => existsSync(target.replace(/\.obj$/, '.mtl'))).toBe(true);
+    const obj = readFileSync(target, 'utf-8');
+    expect(obj).toContain('mtllib scene.mtl');
     const groups = obj.split('\n').filter((l) => l.startsWith('g ')).map((l) => l.slice(2));
     expect(groups).toEqual(expect.arrayContaining(['R1', 'Q2', 'WIRE1', 'H1']));
     expect(groups.filter((g) => g.startsWith('AIRWIRE_'))).toHaveLength(20);

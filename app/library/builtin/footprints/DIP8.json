@@ -1,0 +1,87 @@
+{
+ "id": "DIP8",
+ "name": "DIP8",
+ "model": {
+  "kind": "file",
+  "path": "models/DIP8"
+ },
+ "modelRotation": [
+  0,
+  1,
+  0,
+  0
+ ],
+ "modelOffset": [
+  0,
+  0,
+  0
+ ],
+ "modelScale": 1,
+ "pins": [
+  {
+   "number": "1",
+   "position": [
+    -3.81,
+    -3.81,
+    3.81
+   ]
+  },
+  {
+   "number": "2",
+   "position": [
+    -1.27,
+    -3.81,
+    3.81
+   ]
+  },
+  {
+   "number": "3",
+   "position": [
+    1.27,
+    -3.81,
+    3.81
+   ]
+  },
+  {
+   "number": "4",
+   "position": [
+    3.81,
+    -3.81,
+    3.81
+   ]
+  },
+  {
+   "number": "5",
+   "position": [
+    3.81,
+    -3.81,
+    -3.81
+   ]
+  },
+  {
+   "number": "6",
+   "position": [
+    1.27,
+    -3.81,
+    -3.81
+   ]
+  },
+  {
+   "number": "7",
+   "position": [
+    -1.27,
+    -3.81,
+    -3.81
+   ]
+  },
+  {
+   "number": "8",
+   "position": [
+    -3.81,
+    -3.81,
+    -3.81
+   ]
+  }
+ ],
+ "isWire": false
+}

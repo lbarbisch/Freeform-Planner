@@ -2,31 +2,40 @@
 import * as THREE from 'three';
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
-import { round, type FootprintDef, type ModelSource, type Quat, type Vec3 } from '../core';
+import { modelHash, round, type FootprintDef, type ModelSource, type Quat, type Vec3 } from '../core';
 
 const cache = new Map<string, Promise<THREE.Group>>();
+/** bumped when model files change on disk, so views rebuild their objects */
+let version = 0;
 
-function modelKey(source: ModelSource): string {
+/** Identity of a model source, cheap to compare (embedded texts are hashed once per object). */
+export function modelKey(source: ModelSource): string {
   switch (source.kind) {
+    case 'file':
+      return `file:${source.library ?? '?'}/${source.path}#${version}`;
+    case 'embedded':
+      return `embedded:${modelHash(source)}`;
+    case 'model':
+      return `model:${source.ref}`;
     case 'asset':
       return `asset:${source.path}`;
-    case 'embedded':
-      // embedded models are identified by content; a cheap hash keeps the key short
-      return `embedded:${hash(source.obj)}:${source.mtl ? hash(source.mtl) : ''}`;
     case 'none':
       return 'none';
   }
 }
 
-function hash(s: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return `${s.length}-${(h >>> 0).toString(36)}`;
+/** URL of a model file of a loaded library (served by the desktop shell). */
+export function modelUrl(library: string, path: string, ext: 'obj' | 'mtl'): string {
+  // model file names may contain spaces, '+', '#' etc.
+  return `lib://${library.toLowerCase()}/${`${path}.${ext}`.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-export function assetUrl(path: string): string {
-  // model file names may contain spaces, '+', '#' etc.
-  return `${import.meta.env.BASE_URL}${path.split('/').map(encodeURIComponent).join('/')}`;
+/** Forgets cached model files (they changed on disk). */
+export function invalidateModels(library: string, paths: string[]): void {
+  version++;
+  for (const p of paths) {
+    for (const key of [...cache.keys()]) if (key.startsWith(`file:${library}/${p}#`)) cache.delete(key);
+  }
 }
 
 async function fetchText(url: string): Promise<string | null> {
@@ -70,9 +79,9 @@ export function loadModel(source: ModelSource): Promise<THREE.Group> {
   let p = cache.get(key);
   if (!p) {
     p = (async () => {
-      if (source.kind === 'none') return placeholder();
       if (source.kind === 'embedded') return parseModel(source.obj, source.mtl);
-      const [obj, mtl] = await Promise.all([fetchText(assetUrl(`${source.path}.obj`)), fetchText(assetUrl(`${source.path}.mtl`))]);
+      if (source.kind !== 'file' || !source.library) return placeholder();
+      const [obj, mtl] = await Promise.all([fetchText(modelUrl(source.library, source.path, 'obj')), fetchText(modelUrl(source.library, source.path, 'mtl'))]);
       if (!obj) {
         console.warn(`[models] could not load ${source.path}.obj`);
         return placeholder();

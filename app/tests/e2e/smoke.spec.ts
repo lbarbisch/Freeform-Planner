@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { openApp, waitForLayout } from './helpers';
+import { expect, test } from './fixtures';
+import { openApp, selectLibrary, waitForLayout } from './helpers';
 
 test('app starts without errors and every view renders', async ({ page }) => {
   const errors = await openApp(page);
@@ -11,7 +11,9 @@ test('app starts without errors and every view renders', async ({ page }) => {
   await waitForLayout(page);
 
   await page.getByRole('tab', { name: 'Library' }).click();
+  await selectLibrary(page, 'builtin');
   await expect(page.getByTestId('lib-item-RES')).toBeVisible();
+  await expect(page.getByTestId('read-only-banner')).toBeVisible();
 
   await page.getByRole('button', { name: 'Help' }).click();
   await page.getByTestId('menu-help').click();

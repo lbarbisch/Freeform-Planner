@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { round, type FootprintDef, type Quat, type Vec3 } from '../core';
-import { applyModelTransform, cloneWithMaterials, loadModel, setHighlight } from '../layout3d/models';
+import { applyModelTransform, cloneWithMaterials, loadModel, modelKey, setHighlight } from '../layout3d/models';
 
 const PIN_COLOR = 0xff4040;
 const PIN_SELECTED_COLOR = 0x33ff66;
@@ -110,7 +110,7 @@ export class FootprintPreview {
 
   show(fp: FootprintDef): void {
     this.footprint = fp;
-    const sourceKey = JSON.stringify(fp.model);
+    const sourceKey = modelKey(fp.model);
     if (sourceKey !== this.lastSourceKey) {
       const firstLoad = this.lastSourceKey === '';
       this.lastSourceKey = sourceKey;

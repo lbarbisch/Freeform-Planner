@@ -1,0 +1,9 @@
+{
+ "id": "GND",
+ "name": "GND",
+ "description": "Power symbol",
+ "group": "Power",
+ "symbolId": "GND",
+ "defaultValue": "GND",
+ "variants": []
+}

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
-import { startPersistence } from './app/autosave';
+import { startSession } from './app/session';
 import * as store from './app/store';
 import './styles.css';
 
@@ -19,4 +19,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-void startPersistence().then(() => document.body.setAttribute('data-ready', 'true'));
+void startSession().then(() => document.body.setAttribute('data-ready', 'true'));

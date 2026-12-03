@@ -5,7 +5,11 @@
  */
 import { z } from 'zod';
 
-export const CURRENT_FORMAT_VERSION = 1;
+export const CURRENT_FORMAT_VERSION = 2;
+
+/** ID rules for library items: they are file names in library folders (symbols/<id>.json), so
+ * only characters that are safe on every file system. ':' is reserved for `library:ID` refs. */
+export const ITEM_ID_PATTERN = /^[A-Za-z0-9_.+-]+$/;
 
 const vec2 = z.tuple([z.number(), z.number()]);
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
@@ -21,6 +25,16 @@ export type PinDirection = z.infer<typeof pinDirectionSchema>;
  * Subparts are independent: each has its own graphics and pins, pin numbers are unique across
  * the whole symbol. */
 const unitSchema = z.number().int().positive().optional();
+
+/** Where an item embedded in a project came from: library UUID, the library's name when the item
+ * was embedded, and the item ID inside that library. Library items themselves carry no origin;
+ * the app adds it when it combines the loaded libraries. */
+export const originSchema = z.object({
+  library: z.string().min(1),
+  libraryName: z.string(),
+  id: z.string().min(1),
+});
+export type Origin = z.infer<typeof originSchema>;
 
 export const symbolPinSchema = z.object({
   number: z.string().min(1),
@@ -56,14 +70,21 @@ export const symbolDefSchema = z.object({
   power: z.boolean().default(false),
   /** number of subparts (e.g. the four gates of a 7400); every subpart is placed in the schematic */
   units: z.number().int().positive().optional(),
+  origin: originSchema.optional(),
 });
 export type SymbolDef = z.infer<typeof symbolDefSchema>;
 
 export const modelSourceSchema = z.discriminatedUnion('kind', [
-  /** model shipped with the app, path without extension relative to the app's asset folder */
-  z.object({ kind: z.literal('asset'), path: z.string().min(1) }),
-  /** model stored inside the library or project file */
+  /** OBJ (+ MTL) in a library folder, path without extension relative to the folder, e.g.
+   * `models/RES0603`. `library` (a library UUID) is only set in memory and in projects, where
+   * the folder is not implied by the file the footprint is stored in. */
+  z.object({ kind: z.literal('file'), path: z.string().min(1), library: z.string().min(1).optional() }),
+  /** model text stored inside a project (in memory; files store it once under `models`) */
   z.object({ kind: z.literal('embedded'), obj: z.string(), mtl: z.string().nullable() }),
+  /** project files only: content-addressed entry of the project's `models` section */
+  z.object({ kind: z.literal('model'), ref: z.string().min(1) }),
+  /** format 1 only: model shipped with the app, path relative to the app's asset folder */
+  z.object({ kind: z.literal('asset'), path: z.string().min(1) }),
   /** no model, pins only (rendered as a small placeholder) */
   z.object({ kind: z.literal('none') }),
 ]);
@@ -87,6 +108,7 @@ export const footprintDefSchema = z.object({
   pins: z.array(footprintPinSchema),
   /** wires are layout-only objects and never appear in the schematic */
   isWire: z.boolean().default(false),
+  origin: originSchema.optional(),
 });
 export type FootprintDef = z.infer<typeof footprintDefSchema>;
 
@@ -103,25 +125,33 @@ export const partDefSchema = z.object({
   description: z.string().default(''),
   /** category the part is listed under, e.g. Passives, Transistors; missing = Other */
   group: z.string().optional(),
+  /** `ID` (same library) or `libraryName:ID` (another loaded library, e.g. `builtin:RES`) */
   symbolId: z.string().min(1),
   defaultValue: z.string(),
   variants: z.array(partVariantSchema),
+  origin: originSchema.optional(),
 });
 export type PartDef = z.infer<typeof partDefSchema>;
 
-const librarySetSchema = z.object({
+export const librarySetSchema = z.object({
   symbols: z.record(z.string(), symbolDefSchema),
   footprints: z.record(z.string(), footprintDefSchema),
   parts: z.record(z.string(), partDefSchema),
 });
 export type LibrarySet = z.infer<typeof librarySetSchema>;
+export type LibraryKind = keyof LibrarySet;
+export const LIBRARY_KINDS: readonly LibraryKind[] = ['symbols', 'footprints', 'parts'];
+export type LibraryItem = SymbolDef | FootprintDef | PartDef;
 
-export const librarySchema = librarySetSchema.extend({
-  formatVersion: z.literal(CURRENT_FORMAT_VERSION),
-  kind: z.literal('freeform-planner-library'),
-  name: z.string(),
+/** library.json of a library folder */
+export const libraryMetaSchema = z.object({
+  kind: z.literal('freeform-planner-library-folder'),
+  formatVersion: z.literal(2),
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().default(''),
 });
-export type Library = z.infer<typeof librarySchema>;
+export type LibraryMeta = z.infer<typeof libraryMetaSchema>;
 
 // ------------------------------------------------------------------ project
 
@@ -184,16 +214,38 @@ export const layoutSchema = z.object({
 });
 export type Layout = z.infer<typeof layoutSchema>;
 
+/** Format 1: no project libraries, no origins, built-in models referenced as app assets. */
+export const projectV1Schema = z.object({
+  formatVersion: z.literal(1),
+  kind: z.literal('freeform-planner-project'),
+  name: z.string(),
+  library: librarySetSchema,
+  schematic: schematicSchema,
+  layout: layoutSchema,
+});
+export type ProjectV1 = z.infer<typeof projectV1Schema>;
+
 export const projectSchema = z.object({
   formatVersion: z.literal(CURRENT_FORMAT_VERSION),
   kind: z.literal('freeform-planner-project'),
   name: z.string(),
+  /** project library folders, relative to the project file (e.g. "./lib") */
+  libraries: z.array(z.string().min(1)).default([]),
   /** copies of every library item used, so projects open identically on any machine */
   library: librarySetSchema,
   schematic: schematicSchema,
   layout: layoutSchema,
 });
 export type Project = z.infer<typeof projectSchema>;
+
+export const embeddedModelSchema = z.object({ obj: z.string(), mtl: z.string().nullable() });
+export type EmbeddedModel = z.infer<typeof embeddedModelSchema>;
+
+/** On disk, model texts are stored once in `models` (keyed by content hash) and footprints
+ * refer to them; in memory they are expanded into the footprints again. */
+export const projectFileSchema = projectSchema.extend({
+  models: z.record(z.string(), embeddedModelSchema).default({}),
+});
 
 export function emptyLibrarySet(): LibrarySet {
   return { symbols: {}, footprints: {}, parts: {} };
@@ -204,12 +256,9 @@ export function emptyProject(name = 'Untitled'): Project {
     formatVersion: CURRENT_FORMAT_VERSION,
     kind: 'freeform-planner-project',
     name,
+    libraries: [],
     library: emptyLibrarySet(),
     schematic: { instances: {}, wires: {}, labels: {} },
     layout: { placements: {}, wires: {} },
   };
-}
-
-export function emptyLibrary(name = 'New library'): Library {
-  return { formatVersion: CURRENT_FORMAT_VERSION, kind: 'freeform-planner-library', name, ...emptyLibrarySet() };
 }

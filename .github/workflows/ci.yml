@@ -12,9 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ------------------------------------------------------------------ 2.0 web app
-  web-checks:
-    name: Web – typecheck, lint, unit tests, build
+  checks:
+    name: Typecheck, lint, unit tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,31 +30,35 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      - name: Unit tests with coverage thresholds
+      - name: Unit tests with coverage thresholds (core + main-process services)
         run: npm run coverage
-      - run: npm run build
-        env:
-          # a tag build is the release build: its version is the tag, not package.json
-          APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
-      - name: Upload build (preview of this commit)
-        uses: actions/upload-artifact@v4
-        with:
-          name: web-build
-          path: app/dist
-          retention-days: 14
-
-  web-e2e:
-    name: Web – end-to-end (${{ matrix.browser }})
-    needs: web-checks
-    runs-on: ubuntu-latest
+  # Builds the portable app on each OS (electron-builder cannot reliably build Windows on Linux)
+  # and runs the end-to-end tests against exactly that build: the unpacked app the packages
+  # are made from.
+  package:
+    name: Package and end-to-end test (${{ matrix.os }})
+    needs: checks
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - os: windows-latest
+            artifact: package-windows
+            executable: release/win-unpacked/Freeform-Planner.exe
+            files: |
+              app/release/*.zip
+          - os: ubuntu-latest
+            artifact: package-linux
+            executable: release/linux-unpacked/Freeform-Planner
+            files: |
+              app/release/*.AppImage
+              app/release/*.tar.gz
     defaults:
       run:
         working-directory: app
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -67,52 +70,53 @@ jobs:
 
       - run: npm ci
 
-      # e2e tests run against exactly the build artifact that was checked above
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-build
-          path: app/dist
-
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      # Firefox (unlike Chromium/WebKit) has no built-in software WebGL. On the GPU-less runner
-      # headless Firefox finds no GL driver at all, so it runs headed inside a virtual X display
-      # (Xvfb) where Mesa's software renderer (llvmpipe) provides OpenGL.
-      - if: ${{ matrix.browser == 'firefox' }}
-        run: sudo apt-get install -y --no-install-recommends xvfb libegl1 libgl1 libgl1-mesa-dri libgbm1
-
-      - name: Check WebGL
+      # a tag build gets the tag as its version (About dialog, package names)
+      - name: Build and package
         run: |
-          node tools/webgl-check.ts ${{ matrix.browser }}
-          if [ "${{ matrix.browser }}" = firefox ]; then
-            HEADED=1 xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" node tools/webgl-check.ts firefox
-          fi
+          npm run build
+          npx electron-builder --publish never ${APP_VERSION:+-c.extraMetadata.version=${APP_VERSION#v}}
+        env:
+          # a tag build is the release build: its version is the tag, not package.json
+          APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
-      # Screenshot baselines are per platform. Missing Linux baselines are created on the first
-      # run and uploaded below; commit them to make the comparison strict from then on.
-      - name: Run end-to-end tests
+      # Chromium's sandbox needs unprivileged user namespaces, which Ubuntu 24.04 restricts
+      - if: runner.os == 'Linux'
         run: |
-          if [ "${{ matrix.browser }}" = firefox ]; then
-            xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
-              npx playwright test --project=firefox --update-snapshots=missing --headed
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get install -y --no-install-recommends xvfb
+
+      # Screenshot baselines are per platform. Missing baselines are created on the first run
+      # and uploaded below; commit them to make the comparison strict from then on.
+      - name: End-to-end tests
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" npx playwright test --update-snapshots=missing
           else
-            npx playwright test --project=${{ matrix.browser }} --update-snapshots=missing
+            npx playwright test --update-snapshots=missing
           fi
         env:
           CI: "true"
+          FFP_E2E_EXECUTABLE: ${{ github.workspace }}/app/${{ matrix.executable }}
 
       - name: Upload report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ runner.os }}
           path: app/playwright-report
           retention-days: 14
 
       - name: Upload new screenshot baselines
-        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: screenshot-baselines-linux
-          path: app/tests/e2e/__screenshots__/linux
+          name: screenshot-baselines-${{ runner.os }}
+          path: app/tests/e2e/__screenshots__
           if-no-files-found: ignore
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          retention-days: 14
