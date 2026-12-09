@@ -71,6 +71,8 @@ export class LibraryService {
   private nextHandle = 1;
   private watching: boolean;
   private writes = new Set<Promise<void>>();
+  /** Model hashing started by load(), which reports to the windows when it finishes. */
+  private hashing = new Set<Promise<void>>();
 
   constructor(private opts: LibraryServiceOptions) {
     this.watching = opts.watch;
@@ -119,7 +121,10 @@ export class LibraryService {
     }
     lib.info = info;
     this.updateWatcher(lib);
-    if (lib.enabled && !info.error) void this.computeHashes(lib, info.models);
+    if (lib.enabled && !info.error) {
+      const hashing = this.computeHashes(lib, info.models).finally(() => this.hashing.delete(hashing));
+      this.hashing.add(hashing);
+    }
   }
 
   private async computeHashes(lib: Lib, models: string[], changed: string[] = []): Promise<void> {
@@ -335,6 +340,11 @@ export class LibraryService {
 
   private async flushLib(lib: Lib): Promise<void> {
     await Promise.all([...lib.pending.keys()].map((k) => this.run(lib, k)));
+  }
+
+  /** Resolves once the model hashing started by loading has finished and been reported. */
+  async idle(): Promise<void> {
+    while (this.hashing.size) await Promise.allSettled([...this.hashing]);
   }
 
   /** Writes everything that is still waiting. */

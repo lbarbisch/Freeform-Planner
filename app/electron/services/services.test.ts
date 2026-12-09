@@ -191,6 +191,8 @@ describe('library service', () => {
   async function start(watch = false, windows = [1, 2]) {
     service = new LibraryService({ builtinRoot: builtin(), windows: () => windows, send: (window, event) => events.push({ window, event }), watch });
     await service.init([{ path: mine(), enabled: true }]);
+    // the initial model hashing reports to the windows on its own time: let it finish first
+    await service.idle();
     return service.listFor(1).find((l) => l.scope === 'global')!.handle;
   }
 

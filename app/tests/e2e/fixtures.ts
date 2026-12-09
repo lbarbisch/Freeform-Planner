@@ -14,7 +14,13 @@ export const VIEWPORT = { width: 1400, height: 850 };
 
 export type DialogAnswer = { type: 'open'; paths: string[] | null } | { type: 'save'; path: string | null } | { type: 'message'; response: number };
 
-export async function launchApp(dataDir: string, args: string[] = []): Promise<ElectronApplication> {
+/** Linux CI machines have no GPU, and Chromium no longer falls back to software WebGL
+ * (SwiftShader) on its own: without these the 3D views cannot create their renderer. Windows
+ * falls back to WARP by itself. */
+const GPU_SWITCHES = process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+
+export async function launchApp(dataDir: string, extraArgs: string[] = []): Promise<ElectronApplication> {
+  const args = [...GPU_SWITCHES, ...extraArgs];
   mkdirSync(dataDir, { recursive: true });
   const executablePath = process.env.FFP_E2E_EXECUTABLE;
   const env = { ...process.env, FFP_DATA_DIR: dataDir, FFP_TEST: '1' } as Record<string, string>;
